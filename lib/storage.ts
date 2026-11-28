@@ -183,7 +183,7 @@ const ancienSchema = z
         }),
       )
       .optional(),
-    settings: z.record(z.unknown()).optional(),
+    settings: z.record(z.string(), z.unknown()).optional(),
     seeded: z.boolean().optional(),
   })
   .passthrough();
