@@ -1,0 +1,125 @@
+/** Modèles de données partagés entre le Side Panel, le Service Worker et les content scripts. */
+
+export type Id = string;
+
+export interface Folder {
+  id: Id;
+  name: string;
+  parentId: Id | null;
+  createdAt: number;
+}
+
+export type TagColor = '#8B5CF6' | '#7C3AED' | '#6D28D9' | '#A78BFA' | '#C084FC' | '#22C55E' | '#F59E0B' | '#EF4444';
+
+export interface Tag {
+  id: Id;
+  name: string;
+  color: TagColor;
+  createdAt: number;
+}
+
+export interface Notebook {
+  id: Id;
+  title: string;
+  url: string;
+  folderId: Id | null;
+  tagIds: Id[];
+  notes: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface Prompt {
+  id: Id;
+  title: string;
+  content: string;
+  tagIds: Id[];
+  favorite: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface Settings {
+  importDelayMs: number;
+  jitterMs: number;
+  maxAttempts: number;
+  timeoutMs: number;
+  scrollDelayMs: number;
+  maxScrollSteps: number;
+  includeAllWindows: boolean;
+}
+
+/** Schéma complet persisté dans chrome.storage.local et exporté dans la sauvegarde JSON. */
+export interface AppData {
+  schemaVersion: number;
+  folders: Folder[];
+  tags: Tag[];
+  notebooks: Notebook[];
+  prompts: Prompt[];
+  settings: Settings;
+  seeded: boolean;
+}
+
+export type ImportStatus = 'pending' | 'running' | 'success' | 'failed' | 'cancelled';
+
+export type ImportErrorCode =
+  | 'SELECTOR_NOT_FOUND'
+  | 'SESSION_EXPIRED'
+  | 'PAGE_NOT_READY'
+  | 'TIMEOUT'
+  | 'NO_NOTEBOOK_TAB'
+  | 'CONTENT_SCRIPT_UNAVAILABLE'
+  | 'NETWORK_OR_DOM_ERROR'
+  | 'UNKNOWN';
+
+export interface ImportError {
+  code: ImportErrorCode;
+  message: string;
+}
+
+export interface ImportItem {
+  id: Id;
+  url: string;
+  title: string;
+  status: ImportStatus;
+  attempts: number;
+  error: ImportError | null;
+  createdAt: number;
+  nextAttemptAt: number;
+  completedAt: number | null;
+}
+
+export type QueueStatus = 'idle' | 'running' | 'paused';
+
+/** File d'attente persistée séparément des données utilisateur. */
+export interface ImportQueue {
+  schemaVersion: number;
+  status: QueueStatus;
+  items: ImportItem[];
+  activeTabId: number | null;
+  currentId: Id | null;
+  updatedAt: number;
+}
+
+export interface PlaylistVideo {
+  id: Id;
+  videoId: string;
+  title: string;
+  url: string;
+  duration: string | null;
+  available: boolean;
+}
+
+export interface PlaylistExtraction {
+  playlistId: string;
+  title: string;
+  videos: PlaylistVideo[];
+  truncated: boolean;
+}
+
+export interface TabInfo {
+  tabId: number;
+  title: string;
+  url: string;
+  favIconUrl: string | null;
+}

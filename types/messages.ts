@@ -1,0 +1,140 @@
+/**
+ * Bus de messages typé entre le Side Panel, le Service Worker et les content scripts.
+ * Aucun message n'est envoyé à un serveur : tout transite par chrome.runtime / chrome.tabs.
+ */
+import { t } from '~/lib/i18n';
+
+import type {
+  AppData,
+  ImportQueue,
+  PlaylistExtraction,
+  TabInfo,
+} from './models';
+
+export interface BusError {
+  code: string;
+  message: string;
+}
+
+export type BusResult<T> = { ok: true; data: T } | { ok: false; error: BusError };
+
+export function ok<T>(data: T): BusResult<T> {
+  return { ok: true, data };
+}
+
+export function fail(code: string, message: string): BusResult<never> {
+  return { ok: false, error: { code, message } };
+}
+
+/** Requêtes envoyées au Service Worker par le Side Panel (ou par un content script). */
+export type BackgroundRequest =
+  | { type: 'PING' }
+  | { type: 'GET_APP_DATA' }
+  | { type: 'OPEN_SIDE_PANEL' }
+  | { type: 'GET_QUEUE' }
+  | { type: 'ENQUEUE_URLS'; urls: string[]; titles?: string[]; tabId?: number }
+  | { type: 'QUEUE_PAUSE' }
+  | { type: 'QUEUE_RESUME' }
+  | { type: 'QUEUE_CANCEL_ALL' }
+  | { type: 'QUEUE_CANCEL_ITEM'; itemId: string }
+  | { type: 'QUEUE_RETRY_FAILED' }
+  | { type: 'QUEUE_CLEAR_FINISHED' }
+  | { type: 'QUEUE_EXPORT_LOG' }
+  | { type: 'LIST_TABS'; allWindows: boolean }
+  | { type: 'GET_ACTIVE_TAB' }
+  | { type: 'FIND_NOTEBOOK_TAB' }
+  | { type: 'LIST_NOTEBOOK_TABS' }
+  | { type: 'OPEN_NOTEBOOK_TAB'; url: string }
+  | { type: 'EXTRACT_PLAYLIST'; tabId: number }
+  | { type: 'INJECT_PROMPT'; tabId: number; text: string };
+
+export interface BackgroundResponseMap {
+  PING: { pong: true };
+  GET_APP_DATA: AppData;
+  OPEN_SIDE_PANEL: { opened: true };
+  GET_QUEUE: ImportQueue;
+  ENQUEUE_URLS: { added: number; duplicates: number };
+  QUEUE_PAUSE: ImportQueue;
+  QUEUE_RESUME: ImportQueue;
+  QUEUE_CANCEL_ALL: ImportQueue;
+  QUEUE_CANCEL_ITEM: ImportQueue;
+  QUEUE_RETRY_FAILED: ImportQueue;
+  QUEUE_CLEAR_FINISHED: ImportQueue;
+  QUEUE_EXPORT_LOG: { text: string };
+  LIST_TABS: TabInfo[];
+  GET_ACTIVE_TAB: TabInfo | null;
+  FIND_NOTEBOOK_TAB: TabInfo | null;
+  LIST_NOTEBOOK_TABS: TabInfo[];
+  OPEN_NOTEBOOK_TAB: TabInfo;
+  EXTRACT_PLAYLIST: PlaylistExtraction;
+  INJECT_PROMPT: { injected: true };
+}
+
+export type BackgroundType = BackgroundRequest['type'];
+export type BackgroundResult<K extends BackgroundType> = BusResult<BackgroundResponseMap[K]>;
+
+/** Requêtes envoyées par le Service Worker à un content script. */
+export type ContentRequest =
+  | { type: 'CONTENT_PING' }
+  | { type: 'ADD_SOURCE'; url: string; itemId: string }
+  | { type: 'CONTENT_INJECT_PROMPT'; text: string }
+  | { type: 'CONTENT_EXTRACT_PLAYLIST' };
+
+export interface ContentResponseMap {
+  CONTENT_PING: { pong: true; script: 'notebooklm' | 'youtube' };
+  ADD_SOURCE: { url: string };
+  CONTENT_INJECT_PROMPT: { injected: true };
+  CONTENT_EXTRACT_PLAYLIST: PlaylistExtraction;
+}
+
+export type ContentType = ContentRequest['type'];
+export type ContentResult<K extends ContentType> = BusResult<ContentResponseMap[K]>;
+
+function estObjet(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function estResult(value: unknown): value is BusResult<unknown> {
+  return (
+    estObjet(value) &&
+    (value['ok'] === true || value['ok'] === false) &&
+    'error' in value !== (value['ok'] === true)
+  );
+}
+
+export function isBackgroundRequest(value: unknown): value is BackgroundRequest {
+  return estObjet(value) && typeof value['type'] === 'string';
+}
+
+export function isContentRequest(value: unknown): value is ContentRequest {
+  return estObjet(value) && typeof value['type'] === 'string';
+}
+
+/** Envoie une requête au Service Worker et normalise la réponse. */
+export async function sendToBackground<K extends BackgroundType>(
+  message: Extract<BackgroundRequest, { type: K }>,
+): Promise<BackgroundResult<K>> {
+  const brut: unknown = await chrome.runtime.sendMessage(message);
+  if (!estResult(brut)) {
+    return fail('INVALID_RESPONSE', t.errors.invalidResponse);
+  }
+  return brut as BackgroundResult<K>;
+}
+
+/** Envoie une requête à un onglet et normalise la réponse. */
+export async function sendToTab<K extends ContentType>(
+  tabId: number,
+  message: Extract<ContentRequest, { type: K }>,
+): Promise<ContentResult<K>> {
+  const brut: unknown = await chrome.tabs.sendMessage(tabId, message);
+  if (!estResult(brut)) {
+    return fail('INVALID_RESPONSE', t.errors.invalidResponse);
+  }
+  return brut as ContentResult<K>;
+}
+
+/** Vérifie qu'une réponse est un succès et lève une erreur lisible sinon. */
+export function requireSuccess<T>(result: BusResult<T>): T {
+  if (!result.ok) throw new Error(`${result.error.code}: ${result.error.message}`);
+  return result.data;
+}

@@ -1,0 +1,168 @@
+/**
+ * SOURCE UNIQUE des sélecteurs DOM de NotebookLM et YouTube.
+ *
+ * MAINTENANCE : quand l'interface de NotebookLM change, ne modifiez aucun
+ * composant ni content script. Mettez à jour uniquement les listes `selectors`
+ * ci-dessous, en plaçant en premier le sélecteur le plus stable :
+ *   1. aria-label / role / attributs data-* ;
+ *   2. texte visible (voir la mini-syntaxe ci-dessous) ;
+ *   3. structure HTML générée (dernier recours).
+ *
+ * Mini-syntaxe acceptée par lib/dom.ts pour le texte visible :
+ *   - `text=Mot exact`  -> texte normalisé strictement égal ;
+ *   - `text~=contenu`  -> texte normalisé contenant la chaîne ;
+ *   - `text^=début`    -> texte normalisé commençant par la chaîne.
+ * Les autres entrées sont des sélecteurs CSS standards.
+ *
+ * Les erreurs de recherche portent toujours la clé du sélecteur concerné
+ * (ex. `urlInput`) pour un diagnostic immédiat.
+ */
+
+export interface DefinitionSelecteur {
+  /** Page concernée par le sélecteur. */
+  page: 'notebooklm' | 'youtube';
+  /** Rôle fonctionnel de l'élément ciblé. */
+  role: string;
+  /** Liste ordonnée de sélecteurs de repli. */
+  selectors: readonly string[];
+}
+
+export const SELECTEURS = {
+  /** NotebookLM — bouton qui ouvre le panneau d'ajout de source. */
+  addSourceButton: {
+    page: 'notebooklm',
+    role: 'Bouton « Ajouter une source »',
+    selectors: [
+      '[aria-label="Ajouter une source"]',
+      '[aria-label*="Add source" i]',
+      '[data-test-id="add-source"]',
+      'text~=Ajouter une source',
+      'text~=Add source',
+    ],
+  },
+  /** NotebookLM — panneau modal d'ajout de source. */
+  sourceDialog: {
+    page: 'notebooklm',
+    role: 'Dialogue d’ajout de source',
+    selectors: ['[role="dialog"]', '[data-test-id="add-source-dialog"]', '[data-test-id="source-dialog"]'],
+  },
+  /** NotebookLM — option « Site web / lien » dans le dialogue. */
+  webSourceOption: {
+    page: 'notebooklm',
+    role: 'Option « Site web / Lien »',
+    selectors: [
+      '[aria-label="Site web"]',
+      '[aria-label="Website"]',
+      '[aria-label*="URL" i]',
+      '[data-test-id="source-type-web"]',
+      'text~=Site web',
+      'text~=Website',
+    ],
+  },
+  /** NotebookLM — champ de saisie de l'URL de la source. */
+  urlInput: {
+    page: 'notebooklm',
+    role: 'Champ de saisie de l’URL source',
+    selectors: [
+      'input[type="url"]',
+      'input[placeholder*="URL" i]',
+      'input[aria-label*="URL" i]',
+      'textarea[aria-label*="URL" i]',
+      '[role="textbox"][aria-label*="URL" i]',
+    ],
+  },
+  /** NotebookLM — bouton de confirmation de l'ajout de source. */
+  confirmAddSource: {
+    page: 'notebooklm',
+    role: 'Bouton de confirmation d’ajout de source',
+    selectors: [
+      '[aria-label="Ajouter"]',
+      '[aria-label="Add"]',
+      '[data-test-id="confirm-add-source"]',
+      'button[type="submit"]',
+      'text=Ajouter',
+      'text=Add',
+    ],
+  },
+  /** NotebookLM — champ de saisie du chat / prompt. */
+  chatInput: {
+    page: 'notebooklm',
+    role: 'Champ de saisie du chat',
+    selectors: [
+      'div[contenteditable="true"][role="textbox"]',
+      'textarea[aria-label*="prompt" i]',
+      'textarea[aria-label*="message" i]',
+      '[data-test-id="chat-input"]',
+      'div[contenteditable="true"]',
+      'textarea',
+    ],
+  },
+  /** NotebookLM — marqueur de session expirée / page de connexion. */
+  sessionExpired: {
+    page: 'notebooklm',
+    role: 'Indicateur de session expirée',
+    selectors: [
+      '[aria-label*="Sign in" i]',
+      '[data-test-id="signed-out"]',
+      'text~=Session expirée',
+      'text~=Sign in',
+    ],
+  },
+  /** NotebookLM — marqueur indiquant que la page du carnet est chargée. */
+  pageLoaded: {
+    page: 'notebooklm',
+    role: 'Conteneur principal d’un carnet chargé',
+    selectors: ['[data-test-id="notebook-page"]', 'main', 'body'],
+  },
+  /** YouTube — éléments d'une liste de vidéos de playlist. */
+  playlistItems: {
+    page: 'youtube',
+    role: 'Lignes de vidéos dans une playlist',
+    selectors: [
+      'ytd-playlist-video-renderer',
+      'ytd-playlist-panel-video-renderer',
+      '#video-list ytd-playlist-video-renderer',
+    ],
+  },
+  /** YouTube — conteneur défilant de la playlist. */
+  playlistScrollContainer: {
+    page: 'youtube',
+    role: 'Conteneur de défilement de la playlist',
+    selectors: [
+      'ytd-playlist-video-list-renderer #contents',
+      '#scroll-container',
+      'ytd-playlist-video-list-renderer',
+      'ytd-app',
+    ],
+  },
+  /** YouTube — lien canonique vers une vidéo. */
+  playlistVideoLink: {
+    page: 'youtube',
+    role: 'Lien « watch?v=… » d’une vidéo de playlist',
+    selectors: ['a#video-title[href*="watch?v="]', 'a[href*="watch?v="]'],
+  },
+  /** YouTube — titre d'une vidéo de playlist. */
+  playlistVideoTitle: {
+    page: 'youtube',
+    role: 'Titre d’une vidéo de playlist',
+    selectors: ['#video-title', 'yt-formatted-string#video-title', 'h3'],
+  },
+  /** YouTube — durée affichée d'une vidéo de playlist. */
+  playlistDuration: {
+    page: 'youtube',
+    role: 'Durée d’une vidéo',
+    selectors: [
+      'ytd-thumbnail-overlay-time-status-renderer span',
+      'span.video-time-status',
+      '.video-time',
+    ],
+  },
+  /** YouTube — titre de la playlist. */
+  playlistTitle: {
+    page: 'youtube',
+    role: 'Titre de la playlist',
+    selectors: ['yt-formatted-string#playlist-name', 'h1#playlist-name', 'h1'],
+  },
+} as const satisfies Record<string, DefinitionSelecteur>;
+
+export type SelecteurKey = keyof typeof SELECTEURS;

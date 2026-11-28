@@ -1,0 +1,84 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Design tokens « NotybookLM Violet ».
+ * Ces variables sont la source de vérité pour les styles inline et les
+ * composants injectés ; elles sont reflétées dans tailwind.config.js.
+ */
+:root,
+:host {
+  --nb-primaire: #7c3aed;
+  --nb-primaire-survol: #6d28d9;
+  --nb-secondaire: #8b5cf6;
+  --nb-fond: #0f172a;
+  --nb-surface: #1e293b;
+  --nb-bordure: #334155;
+  --nb-texte: #f1f5f9;
+  --nb-texte-attenue: #94a3b8;
+  --nb-succes: #22c55e;
+  --nb-erreur: #ef4444;
+  --nb-avertissement: #f59e0b;
+  --nb-rayon: 0.75rem;
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--nb-fond);
+  color: var(--nb-texte);
+  font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+@layer components {
+  .nb-focus {
+    @apply outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-fond;
+  }
+
+  .nb-carte {
+    @apply rounded-xl border border-bordure bg-surface p-4 shadow-sm;
+  }
+
+  .nb-bouton {
+    @apply nb-focus inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-white transition-colors duration-150 hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .nb-bouton-secondaire {
+    @apply nb-focus inline-flex items-center justify-center gap-2 rounded-lg border border-bordure bg-surface px-3 py-2 text-sm font-medium text-texte transition-colors duration-150 hover:border-secondary hover:bg-bordure disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .nb-champ {
+    @apply nb-focus w-full rounded-lg border border-bordure bg-fond px-3 py-2 text-sm text-texte placeholder:text-texte-muted disabled:opacity-50;
+  }
+
+  .nb-titre {
+    @apply text-lg font-semibold tracking-tight text-texte;
+  }
+
+  .nb-texte-attenue {
+    @apply text-sm text-texte-muted;
+  }
+}
+
+/* Barre de défilement discrète, cohérente avec le thème. */
+* {
+  scrollbar-color: var(--nb-bordure) transparent;
+  scrollbar-width: thin;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--nb-bordure);
+  border-radius: 9999px;
+}
