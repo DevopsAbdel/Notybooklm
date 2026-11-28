@@ -8,8 +8,8 @@ import { defineConfig } from 'wxt';
 export default defineConfig({
   modules: ['@wxt-dev/module-react'],
   manifest: {
-    name: 'NotybookLM Violet',
-    short_name: 'NotybookLM',
+    name: 'NotebookLM Violet',
+    short_name: 'NotebookLM',
     description:
       'Import en masse d’URLs, gestion locale des carnets et des prompts pour NotebookLM.',
     permissions: [
@@ -25,8 +25,13 @@ export default defineConfig({
       'https://notebook.google.com/*',
       'https://www.youtube.com/*',
     ],
+    /**
+     * Optionnelles et demandées par origine uniquement lorsqu'utilisateur
+     * importe un sitemap ou un flux RSS/Atom situé sur un domaine arbitraire.
+     */
+    optional_host_permissions: ['https://*/*', 'http://*/*'],
     action: {
-      default_title: 'Ouvrir NotybookLM Violet',
+      default_title: 'Ouvrir NotebookLM Violet',
       default_icon: {
         '16': '/icon/16.png',
         '32': '/icon/32.png',

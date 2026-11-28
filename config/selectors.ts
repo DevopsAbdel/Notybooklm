@@ -20,7 +20,7 @@
 
 export interface DefinitionSelecteur {
   /** Page concernée par le sélecteur. */
-  page: 'notebooklm' | 'youtube';
+  page: 'notebooklm' | 'youtube' | 'web';
   /** Rôle fonctionnel de l'élément ciblé. */
   role: string;
   /** Liste ordonnée de sélecteurs de repli. */
@@ -162,6 +162,126 @@ export const SELECTEURS = {
     page: 'youtube',
     role: 'Titre de la playlist',
     selectors: ['yt-formatted-string#playlist-name', 'h1#playlist-name', 'h1'],
+  },
+
+  /** NotebookLM — page d'accueil : liste des carnets de l'utilisateur. */
+  notebookHomeList: {
+    page: 'notebooklm',
+    role: 'Liste des carnets sur la page d’accueil',
+    selectors: [
+      '[data-test-id="notebook-list"]',
+      '[data-test-id="notebooks-list"]',
+      '[aria-label*="notebooks" i]',
+      'main ul',
+      'main',
+    ],
+  },
+  /** NotebookLM — cartes/clients de carnet (liens canoniques `/notebook/…`). */
+  notebookCards: {
+    page: 'notebooklm',
+    role: 'Cartes de carnet sur la page d’accueil',
+    selectors: [
+      '[data-test-id="notebook-list-item"] a[href*="/notebook/"]',
+      'a[href*="/notebook/"]',
+      'a[href*="/notebook"]',
+      '[role="listitem"]',
+    ],
+  },
+  /** NotebookLM — lien canonique à l'intérieur d'une carte de carnet. */
+  notebookCardLink: {
+    page: 'notebooklm',
+    role: 'Lien canonique d’une carte de carnet',
+    selectors: [
+      '[data-test-id="notebook-list-item"] a[href*="/notebook/"]',
+      'a[href*="/notebook/"]',
+      '[role="link"][href*="/notebook/"]',
+      'a[href*="/notebook"]',
+    ],
+  },
+  /** NotebookLM — titre d'une carte de carnet. */
+  notebookCardTitle: {
+    page: 'notebooklm',
+    role: 'Titre d’un carnet réel',
+    selectors: [
+      '[data-test-id="notebook-title"]',
+      '[aria-label*="notebook title" i]',
+      'h3',
+      'h2',
+      '[role="heading"]',
+    ],
+  },
+  /** NotebookLM — badge de rôle Owner / Editor / Viewer d'un carnet. */
+  notebookCardRole: {
+    page: 'notebooklm',
+    role: 'Rôle de l’utilisateur sur un carnet',
+    selectors: [
+      '[data-test-id="notebook-role"]',
+      '[aria-label*="Owner" i]',
+      '[aria-label*="Editor" i]',
+      '[aria-label*="Viewer" i]',
+      'text=Propriétaire',
+      'text=Éditeur',
+      'text=Lecteur',
+      'text=Owner',
+      'text=Editor',
+      'text=Viewer',
+    ],
+  },
+  /** NotebookLM — conteneur des sources d'un carnet ouvert. */
+  notebookSourceList: {
+    page: 'notebooklm',
+    role: 'Liste des sources d’un carnet',
+    selectors: [
+      '[data-test-id="source-list"]',
+      '[aria-label*="Sources" i]',
+      'main ul',
+      'main',
+    ],
+  },
+  /** NotebookLM — éléments/lignes de sources d'un carnet. */
+  sourceCards: {
+    page: 'notebooklm',
+    role: 'Lignes de sources dans un carnet',
+    selectors: [
+      '[data-test-id="source-item"]',
+      '[data-test-id="source-list-item"]',
+      '[role="listitem"]',
+      'a[href^="http"]',
+    ],
+  },
+  /** NotebookLM — lien d'une source. */
+  sourceLink: {
+    page: 'notebooklm',
+    role: 'Lien d’une source du carnet',
+    selectors: [
+      'a[href^="http"]',
+      '[data-test-id="source-url"]',
+      '[aria-label*="source" i]',
+    ],
+  },
+  /** NotebookLM — titre d'une source. */
+  sourceTitle: {
+    page: 'notebooklm',
+    role: 'Titre d’une source du carnet',
+    selectors: [
+      '[data-test-id="source-title"]',
+      '[aria-label*="source title" i]',
+      'h3',
+      'h4',
+      '[role="heading"]',
+    ],
+  },
+
+  /** Pages web ordinaires — liens à récupérer (sélecteurs passés au script injecté). */
+  webPageLinks: {
+    page: 'web',
+    role: 'Liens d’une page web importable',
+    selectors: [
+      'main a[href^="http"]',
+      'article a[href^="http"]',
+      '[role="main"] a[href^="http"]',
+      'a[href^="http"]',
+    ],
   },
 } as const satisfies Record<string, DefinitionSelecteur>;
 

@@ -26,7 +26,7 @@ export function serialiserBackup(donnees: AppData): string {
 
 export function nomFichierBackup(): string {
   const date = new Date().toISOString().slice(0, 10);
-  return `notybooklm-backup-${date}.json`;
+  return `notebooklm-violet-backup-${date}.json`;
 }
 
 /** Valide et migre un fichier JSON avant toute écriture. */

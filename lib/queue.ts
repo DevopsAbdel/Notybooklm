@@ -186,7 +186,7 @@ function formatErreur(erreur: ImportError | null): string {
 /** Journal texte exportable, lisible dans n'importe quel éditeur. */
 export function journalFile(file: ImportQueue): string {
   const entete = [
-    'NotybookLM Violet — journal d’import',
+    'NotebookLM Violet — journal d’import',
     `Exporté le : ${new Date().toISOString()}`,
     `Schéma : ${SCHEMA_VERSION}`,
     '',

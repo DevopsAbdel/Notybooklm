@@ -109,7 +109,7 @@ export default defineContentScript({
   async main(ctx) {
     // Badge isolé dans un Shadow Root ; aucun style n'est injecté dans YouTube.
     const ui = await createShadowRootUi(ctx, {
-      name: 'notybooklm-violet-youtube',
+      name: 'notebooklm-violet-youtube-badge',
       position: 'overlay',
       alignment: 'top-right',
       anchor: 'body',

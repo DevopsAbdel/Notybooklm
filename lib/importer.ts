@@ -14,6 +14,7 @@ import {
   prochainElement,
   relancerEchecs,
 } from './queue';
+import { resoudreTabCarnet } from './notebooks';
 import { chargerDonnees, chargerFile, codeErreurImport, sauvegarderFile } from './storage';
 import { trouverOngletNotebook } from './tabs';
 import { DOMAINES_NOTEBOOKLM } from './constants';
@@ -204,11 +205,16 @@ export async function enfileUrls(
   urls: string[],
   titres: string[] = [],
   tabIdFourni?: number,
+  notebookUrl?: string,
 ): Promise<BusResult<{ added: number; duplicates: number }>> {
   const propres = urls.map(normaliserUrl).filter((url): url is string => url !== null);
   if (propres.length === 0) return ok({ added: 0, duplicates: 0 });
 
-  let tabId = tabIdFourni ?? null;
+  const resolu = await resoudreTabCarnet(notebookUrl, tabIdFourni);
+  if (notebookUrl && resolu === null) {
+    return fail('NO_NOTEBOOK_TAB', t.errors.noNotebookTab);
+  }
+  let tabId = resolu;
   if (tabId !== null && !(await estOngletCarnetOuvert(tabId))) {
     return fail('NO_NOTEBOOK_TAB', t.errors.noNotebookTab);
   }

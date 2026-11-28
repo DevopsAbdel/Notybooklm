@@ -1,8 +1,8 @@
 {
-  "name": "notybooklm-violet",
+  "name": "notebooklm-violet",
   "version": "1.0.0",
   "private": true,
-  "description": "NotybookLM Violet — import en masse, bibliothèque locale et prompts pour NotebookLM",
+  "description": "NotebookLM Violet — import en masse, bibliothèque locale et prompts pour NotebookLM",
   "type": "module",
   "scripts": {
     "dev": "wxt",

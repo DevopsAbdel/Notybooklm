@@ -123,3 +123,29 @@ export interface TabInfo {
   url: string;
   favIconUrl: string | null;
 }
+
+/** Rôle d'un carnet réel tel qu'affiché par NotebookLM. */
+export type NotebookRole = 'owner' | 'editor' | 'viewer' | 'unknown';
+
+/** Carnet réel lu depuis la page d'accueil NotebookLM (aucune donnée stockée pour l'instant). */
+export interface RealNotebook {
+  id: string;
+  title: string;
+  url: string;
+  role: NotebookRole;
+}
+
+/** Source déjà présente dans un carnet réel, utilisée pour la détection de doublons. */
+export interface SourceRef {
+  url: string;
+  title: string;
+  kind: 'url' | 'pdf' | 'video' | 'file' | 'unknown';
+}
+
+/** Lien découvert dans un sitemap, un flux RSS/Atom ou une page web. */
+export interface DiscoveredLink {
+  url: string;
+  title: string;
+  domain: string;
+  origin: 'sitemap' | 'feed' | 'page';
+}

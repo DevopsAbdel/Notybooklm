@@ -1,11 +1,16 @@
 import '~/assets/styles/global.css';
 
+import { MATCHES_NOTEBOOKLM } from '~/lib/constants';
 import { PARAMETRES_DEFAUT } from '~/lib/defaults';
-import { clickSafely, queryFirst, typeIntoField, waitForElement, waitForRemoval } from '~/lib/dom';
+import { cleUrl } from '~/lib/discovered';
+import { clickSafely, queryAll, queryFirst, typeIntoField, waitForElement, waitForRemoval } from '~/lib/dom';
 import { ExtensionError, enErreurBus } from '~/lib/errors';
 import { t } from '~/lib/i18n';
+import { identifiantVideoYouTube, normaliserUrl } from '~/lib/urls';
 import { fail, isContentRequest, ok, sendToBackground } from '~/types/messages';
 import type { BusResult, ContentRequest } from '~/types/messages';
+
+import type { NotebookRole, RealNotebook, SourceRef } from '~/types/models';
 
 const DELAI_ATTENTE = PARAMETRES_DEFAUT.timeoutMs;
 
@@ -55,6 +60,139 @@ async function injecterPrompt(texte: string): Promise<BusResult<{ injected: true
   }
 }
 
+function textePropre(element: Element | null): string {
+  return (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
+}
+
+/** Certains badges de rôle n'ont que `aria-label` ou `title`, sans texte visible. */
+function texteElement(element: Element | null): string {
+  if (!element) return '';
+  return [
+    textePropre(element),
+    element.getAttribute('aria-label') ?? '',
+    element.getAttribute('title') ?? '',
+    element.getAttribute('data-test-id') ?? '',
+  ]
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function roleCarnet(carte: Element): NotebookRole {
+  const parent = carte.parentElement ?? carte;
+  const brute = (
+    texteElement(queryFirst('notebookCardRole', carte)) ||
+    texteElement(queryFirst('notebookCardRole', parent)) ||
+    texteElement(carte)
+  ).toLocaleLowerCase('fr');
+  if (/propriétaire|owner/.test(brute)) return 'owner';
+  if (/éditeur|editor/.test(brute)) return 'editor';
+  if (/lecteur|viewer/.test(brute)) return 'viewer';
+  return 'unknown';
+}
+
+/** Gère aussi le cas où la carte est elle-même le lien canonique. */
+function liensCarnet(carte: Element): Element[] {
+  const href = carte.getAttribute('href') ?? '';
+  if (href.includes('/notebook/')) return [carte];
+  return queryAll('notebookCardLink', carte);
+}
+
+function typeSource(url: string): SourceRef['kind'] {
+  if (identifiantVideoYouTube(url)) return 'video';
+  try {
+    const chemin = new URL(url).pathname.toLocaleLowerCase();
+    if (chemin.endsWith('.pdf')) return 'pdf';
+    if (/\.(docx?|pptx?|xlsx?|txt|csv|md)$/.test(chemin)) return 'file';
+    return 'url';
+  } catch {
+    return 'unknown';
+  }
+}
+
+async function listerCarnets(): Promise<BusResult<RealNotebook[]>> {
+  try {
+    await waitForElement('notebookHomeList', DELAI_ATTENTE);
+    const vus = new Set<string>();
+    const carnets: RealNotebook[] = [];
+
+    for (const carte of queryAll('notebookCards')) {
+      const parent = carte.parentElement ?? carte;
+      for (const lien of liensCarnet(carte)) {
+        const href = lien.getAttribute('href');
+        if (!href) continue;
+        let url: string | null = null;
+        try {
+          url = normaliserUrl(new URL(href, window.location.href).href);
+        } catch {
+          url = null;
+        }
+        if (!url || !url.includes('/notebook/')) continue;
+        const cle = cleUrl(url);
+        if (vus.has(cle)) continue;
+        vus.add(cle);
+        const titre =
+          texteElement(queryFirst('notebookCardTitle', carte)) ||
+          texteElement(queryFirst('notebookCardTitle', parent)) ||
+          texteElement(carte) ||
+          texteElement(lien);
+        const id = new URL(url).pathname.split('/').filter(Boolean).pop() ?? cle;
+        carnets.push({ id, title: titre || id, url, role: roleCarnet(carte) });
+      }
+    }
+
+    return ok(carnets);
+  } catch (erreur) {
+    const normalisee = enErreurBus(erreur);
+    return fail(normalisee.code, normalisee.message);
+  }
+}
+
+async function listerSources(): Promise<BusResult<SourceRef[]>> {
+  try {
+    await waitForElement('notebookSourceList', DELAI_ATTENTE);
+    const cartes = queryAll('sourceCards');
+    const liens: Element[] = [];
+
+    if (cartes.length > 0) {
+      for (const carte of cartes) {
+        const descendants = queryAll('sourceLink', carte);
+        if (descendants.length > 0) liens.push(...descendants);
+        else if (carte.getAttribute('href')) liens.push(carte);
+      }
+    } else {
+      liens.push(...queryAll('sourceLink'));
+    }
+
+    const vus = new Set<string>();
+    const sources: SourceRef[] = [];
+    for (const lien of liens) {
+      const href = lien.getAttribute('href');
+      if (!href) continue;
+      let url: string | null = null;
+      try {
+        url = normaliserUrl(new URL(href, window.location.href).href);
+      } catch {
+        url = null;
+      }
+      if (!url) continue;
+      const cle = cleUrl(url);
+      if (vus.has(cle)) continue;
+      vus.add(cle);
+      sources.push({
+        url,
+        title: textePropre(queryFirst('sourceTitle', lien)) || textePropre(lien) || url,
+        kind: typeSource(url),
+      });
+    }
+
+    return ok(sources);
+  } catch (erreur) {
+    const normalisee = enErreurBus(erreur);
+    return fail(normalisee.code, normalisee.message);
+  }
+}
+
 async function traiter(message: ContentRequest): Promise<BusResult<unknown>> {
   switch (message.type) {
     case 'CONTENT_PING':
@@ -63,20 +201,24 @@ async function traiter(message: ContentRequest): Promise<BusResult<unknown>> {
       return ajouterSource(message.url);
     case 'CONTENT_INJECT_PROMPT':
       return injecterPrompt(message.text);
+    case 'CONTENT_LIST_NOTEBOOKS':
+      return listerCarnets();
+    case 'CONTENT_LIST_SOURCES':
+      return listerSources();
     case 'CONTENT_EXTRACT_PLAYLIST':
-      return fail('WRONG_SCRIPT', 'Cette action est réservée au content script YouTube.');
+      return fail('WRONG_SCRIPT', t.errors.wrongScript);
     default:
-      return fail('UNKNOWN_MESSAGE', 'Message non pris en charge.');
+      return fail('UNKNOWN_MESSAGE', t.errors.unknownMessage);
   }
 }
 
 export default defineContentScript({
-  matches: ['https://notebooklm.google.com/*', 'https://notebook.google.com/*'],
+  matches: [...MATCHES_NOTEBOOKLM],
   cssInjectionMode: 'ui',
   async main(ctx) {
     // Le badge est monté dans un Shadow Root : aucun style n'est injecté dans la page Google.
     const ui = await createShadowRootUi(ctx, {
-      name: 'notybooklm-violet-notebooklm',
+      name: 'notebooklm-violet-badge',
       position: 'overlay',
       alignment: 'top-right',
       anchor: 'body',

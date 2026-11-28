@@ -5,6 +5,10 @@ import {
   exporterJournal,
 } from '~/lib/importer';
 import { injecterPromptDansOnglet } from '~/lib/inject';
+import { extraireLiensFlux } from '~/lib/feeds';
+import { t } from '~/lib/i18n';
+import { listerCarnetsReels, listerSourcesCarnet } from '~/lib/notebooks';
+import { extraireLiensPage } from '~/lib/page-links';
 import { chargerDonnees, chargerFile } from '~/lib/storage';
 import { extraireDepuisOnglet } from '~/lib/youtube';
 import {
@@ -32,7 +36,22 @@ async function traiter(message: BackgroundRequest): Promise<BusResult<unknown>> 
       return ok(await chargerFile());
 
     case 'ENQUEUE_URLS':
-      return enfileUrls(message.urls, message.titles ?? [], message.tabId);
+      return enfileUrls(message.urls, message.titles ?? [], message.tabId, message.notebookUrl);
+
+    case 'LIST_REAL_NOTEBOOKS':
+      return listerCarnetsReels(message.openIfMissing === true);
+
+    case 'LIST_NOTEBOOK_SOURCES':
+      return listerSourcesCarnet(message.notebookUrl);
+
+    case 'FETCH_LINK_FEED':
+      return extraireLiensFlux(message.url);
+
+    case 'EXTRACT_PAGE_LINKS': {
+      const actif = await ongletActif();
+      if (!actif) return fail('NO_ACTIVE_TAB', t.errors.noActiveTab);
+      return extraireLiensPage(actif.tabId);
+    }
 
     case 'QUEUE_PAUSE':
     case 'QUEUE_RESUME':
@@ -69,7 +88,7 @@ async function traiter(message: BackgroundRequest): Promise<BusResult<unknown>> 
       return injecterPromptDansOnglet(message.tabId, message.text);
 
     default:
-      return fail('UNKNOWN_MESSAGE', 'Message non pris en charge.');
+      return fail('UNKNOWN_MESSAGE', t.errors.unknownMessage);
   }
 }
 
@@ -77,9 +96,9 @@ export default defineBackground(() => {
   function initialiser() {
     void chrome.sidePanel
       .setPanelBehavior({ openPanelOnActionClick: true })
-      .catch((erreur: unknown) => console.error('[NotybookLM] sidePanel:', erreur));
+      .catch((erreur: unknown) => console.error('[NotebookLM Violet] sidePanel:', erreur));
     void demarrerBoucle().catch((erreur: unknown) =>
-      console.error('[NotybookLM] file d’attente:', erreur),
+      console.error('[NotebookLM Violet] file d’attente:', erreur),
     );
   }
 
@@ -93,13 +112,13 @@ export default defineBackground(() => {
       if (message.type === 'OPEN_SIDE_PANEL') {
         const tabId = sender.tab?.id;
         if (tabId === undefined) {
-          sendResponse(fail('NO_ACTIVE_TAB', 'Onglet actif introuvable.'));
+          sendResponse(fail('NO_ACTIVE_TAB', t.errors.noActiveTab));
           return false;
         }
         void chrome.sidePanel
           .open({ tabId })
           .then(() => sendResponse(ok({ opened: true })))
-          .catch(() => sendResponse(fail('SIDE_PANEL_ERROR', 'Ouverture du panneau impossible.')));
+          .catch(() => sendResponse(fail('SIDE_PANEL_ERROR', t.errors.sidePanelError)));
         return true;
       }
 

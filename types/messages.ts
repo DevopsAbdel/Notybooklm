@@ -6,8 +6,11 @@ import { t } from '~/lib/i18n';
 
 import type {
   AppData,
+  DiscoveredLink,
   ImportQueue,
   PlaylistExtraction,
+  RealNotebook,
+  SourceRef,
   TabInfo,
 } from './models';
 
@@ -32,7 +35,20 @@ export type BackgroundRequest =
   | { type: 'GET_APP_DATA' }
   | { type: 'OPEN_SIDE_PANEL' }
   | { type: 'GET_QUEUE' }
-  | { type: 'ENQUEUE_URLS'; urls: string[]; titles?: string[]; tabId?: number }
+  | {
+      type: 'ENQUEUE_URLS';
+      urls: string[];
+      titles?: string[];
+      tabId?: number;
+      /** Carnet réel cible, résolu en onglet par le Service Worker. */
+      notebookUrl?: string;
+      /** Champ réservé à la Phase 5 (génération Studio) : accepté mais non traité pour l'instant. */
+      generateAlso?: boolean;
+    }
+  | { type: 'LIST_REAL_NOTEBOOKS'; openIfMissing?: boolean }
+  | { type: 'LIST_NOTEBOOK_SOURCES'; notebookUrl: string }
+  | { type: 'FETCH_LINK_FEED'; url: string }
+  | { type: 'EXTRACT_PAGE_LINKS' }
   | { type: 'QUEUE_PAUSE' }
   | { type: 'QUEUE_RESUME' }
   | { type: 'QUEUE_CANCEL_ALL' }
@@ -54,6 +70,10 @@ export interface BackgroundResponseMap {
   OPEN_SIDE_PANEL: { opened: true };
   GET_QUEUE: ImportQueue;
   ENQUEUE_URLS: { added: number; duplicates: number };
+  LIST_REAL_NOTEBOOKS: RealNotebook[];
+  LIST_NOTEBOOK_SOURCES: SourceRef[];
+  FETCH_LINK_FEED: DiscoveredLink[];
+  EXTRACT_PAGE_LINKS: DiscoveredLink[];
   QUEUE_PAUSE: ImportQueue;
   QUEUE_RESUME: ImportQueue;
   QUEUE_CANCEL_ALL: ImportQueue;
@@ -78,13 +98,17 @@ export type ContentRequest =
   | { type: 'CONTENT_PING' }
   | { type: 'ADD_SOURCE'; url: string; itemId: string }
   | { type: 'CONTENT_INJECT_PROMPT'; text: string }
-  | { type: 'CONTENT_EXTRACT_PLAYLIST' };
+  | { type: 'CONTENT_EXTRACT_PLAYLIST' }
+  | { type: 'CONTENT_LIST_NOTEBOOKS' }
+  | { type: 'CONTENT_LIST_SOURCES' };
 
 export interface ContentResponseMap {
   CONTENT_PING: { pong: true; script: 'notebooklm' | 'youtube' };
   ADD_SOURCE: { url: string };
   CONTENT_INJECT_PROMPT: { injected: true };
   CONTENT_EXTRACT_PLAYLIST: PlaylistExtraction;
+  CONTENT_LIST_NOTEBOOKS: RealNotebook[];
+  CONTENT_LIST_SOURCES: SourceRef[];
 }
 
 export type ContentType = ContentRequest['type'];
