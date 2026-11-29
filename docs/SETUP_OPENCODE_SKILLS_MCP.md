@@ -39,7 +39,7 @@ Créer un fichier **`AGENTS.md`** court (30–40 lignes) à la racine du dépôt
 
 ## 2. MCP à configurer dans OpenCode
 
-Limiter à **2 ou 3 MCP actifs simultanément** pour préserver la fenêtre de contexte et la réactivité de l'agent.
+Limiter idéalement à **2 ou 3 MCP actifs simultanément** pour préserver la fenêtre de contexte et la réactivité de l'agent. Les 5 serveurs décrits ci-dessous sont configurés dans `opencode.json` à la demande du projet ; si le contexte devient trop lourd, désactiver ponctuellement les serveurs non utilisés avec `"disabled": true` plutôt que de les supprimer.
 
 ### MCP indispensables
 
@@ -48,13 +48,15 @@ Limiter à **2 ou 3 MCP actifs simultanément** pour préserver la fenêtre de c
 | **Context7** | `@upstash/context7-mcp` | Fournit la documentation officielle à jour de **WXT 0.21**, **Zod 4**, **Dexie.js**, **Vitest**, **JSZip** et **Tailwind v3**. Évite les anciens patterns Zod 3 ou MV2. |
 | **Chrome DevTools MCP** | `chrome-devtools-mcp@latest` | Pilote Brave/Chrome en direct pour inspecter le DOM réel, lire la console et capturer les requêtes réseau `batchexecute` (`rpcids` réels et validation de `config/selectors.ts`). |
 
-### MCP optionnels (à activer ponctuellement)
+### MCP optionnels (activés dans ce dépôt)
 
-| MCP | Paquet | Quand l'activer |
+| MCP | Paquet / endpoint | Quand l'utiliser |
 | :--- | :--- | :--- |
-| **Playwright MCP** | `@playwright/mcp` | À partir de la fin de Phase 2 pour tester visuellement le Side Panel et le Dashboard (modes sombre/clair). |
-| **GitHub MCP** | `@modelcontextprotocol/server-github` | Uniquement si les tâches sont suivies dans GitHub Issues / Milestones sur `DevopsAbdel/Notybooklm`. |
-| **Sequential Thinking** | `@modelcontextprotocol/server-sequential-thinking` | Ponctuellement pour concevoir les mappers `batchexecute` ou la file Studio différée post-quota. |
+| **Playwright MCP** | `@playwright/mcp@latest` | À partir de la fin de Phase 2 pour tester visuellement le Side Panel et le Dashboard (modes sombre/clair). Node.js 20+ requis. |
+| **GitHub MCP** | serveur distant officiel `https://api.githubcopilot.com/mcp/` | Uniquement si les tâches sont suivies dans GitHub Issues / Milestones sur `DevopsAbdel/Notybooklm`. L'ancien paquet `@modelcontextprotocol/server-github` n'est plus maintenu. Les toolsets sont limités à `context,issues,pull_requests,projects` via l'en-tête `X-MCP-Toolsets`. |
+| **Sequential Thinking** | `@modelcontextprotocol/server-sequential-thinking` | Ponctuellement pour concevoir les mappers `batchexecute` ou la file Studio différée post-quota. Node.js 24+ requis (vérifié : v26.13.0). |
+
+> **Authentification GitHub :** le serveur distant utilise OAuth par défaut. Après `opencode mcp list`, s'il indique `needs authentication`, ouvrir `/mcps` dans OpenCode, sélectionner `github` et se connecter. En alternative hors OAuth, définir `GITHUB_PERSONAL_ACCESS_TOKEN` dans l'environnement et remplacer la configuration distante par `"oauth": false` avec `"headers": { "Authorization": "Bearer {env:GITHUB_PERSONAL_ACCESS_TOKEN}", "X-MCP-Toolsets": "context,issues,pull_requests,projects" }`. Ne jamais committer de token.
 
 ### À ne pas installer
 - **Aucun MCP `filesystem`, `git` ou `shell`** : OpenCode possède déjà ses outils natifs pour lire/éditer les fichiers et exécuter `npm` / `git`.
@@ -75,6 +77,21 @@ Limiter à **2 ou 3 MCP actifs simultanément** pour préserver la fenêtre de c
       "chrome-devtools": {
         "type": "local",
         "command": ["npx", "-y", "chrome-devtools-mcp@latest"]
+      },
+      "playwright": {
+        "type": "local",
+        "command": ["npx", "-y", "@playwright/mcp@latest"]
+      },
+      "sequential-thinking": {
+        "type": "local",
+        "command": ["npx", "-y", "@modelcontextprotocol/server-sequential-thinking"]
+      },
+      "github": {
+        "type": "remote",
+        "url": "https://api.githubcopilot.com/mcp/",
+        "headers": {
+          "X-MCP-Toolsets": "context,issues,pull_requests,projects"
+        }
       }
     }
   }
@@ -90,5 +107,5 @@ Limiter à **2 ou 3 MCP actifs simultanément** pour préserver la fenêtre de c
 ## 4. Ordre d'exécution avant la Phase 2
 
 1. Créer `AGENTS.md` à la racine du dépôt et les 4–5 skills spécialisées dans `.opencode/skills/`.
-2. Créer `opencode.json` avec **Context7** et **Chrome DevTools MCP**, puis vérifier dans OpenCode qu'ils sont bien actifs.
+2. Créer `opencode.json` avec **Context7**, **Chrome DevTools**, **Playwright**, **GitHub** et **Sequential Thinking**, puis vérifier avec `opencode mcp list` et connecter `github` depuis `/mcps` si nécessaire.
 3. Lancer le **Message 2 (Phase 2)** en demandant à OpenCode d'utiliser `context7` pour vérifier les APIs WXT / Zod 4 / Dexie et `chrome-devtools` pour valider les endpoints réels de NotebookLM.
