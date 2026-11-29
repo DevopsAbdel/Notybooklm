@@ -10,6 +10,7 @@ import type {
   ImportQueue,
   ListeCarnetsResultat,
   PlaylistExtraction,
+  SourceCache,
   SourceRef,
   TabInfo,
 } from './models';
@@ -49,6 +50,9 @@ export type BackgroundRequest =
   | { type: 'LIST_REAL_NOTEBOOKS'; openIfMissing?: boolean }
   | { type: 'SYNC_REAL_NOTEBOOKS'; openIfMissing?: boolean }
   | { type: 'LIST_NOTEBOOK_SOURCES'; notebookUrl: string }
+  | { type: 'CACHE_SOURCES'; notebookUrl: string; accountKey?: string }
+  | { type: 'LIST_CACHED_SOURCES'; notebookUrl: string; accountKey?: string }
+  | { type: 'PURGE_SOURCE_CACHE'; accountKey?: string }
   | { type: 'FETCH_LINK_FEED'; url: string }
   | { type: 'EXTRACT_PAGE_LINKS' }
   | { type: 'QUEUE_PAUSE' }
@@ -76,6 +80,9 @@ export interface BackgroundResponseMap {
   LIST_REAL_NOTEBOOKS: ListeCarnetsResultat;
   SYNC_REAL_NOTEBOOKS: { added: number; updated: number; removed: number; total: number };
   LIST_NOTEBOOK_SOURCES: SourceRef[];
+  CACHE_SOURCES: { cached: number };
+  LIST_CACHED_SOURCES: SourceCache[];
+  PURGE_SOURCE_CACHE: { removed: number };
   FETCH_LINK_FEED: DiscoveredLink[];
   EXTRACT_PAGE_LINKS: DiscoveredLink[];
   QUEUE_PAUSE: ImportQueue;

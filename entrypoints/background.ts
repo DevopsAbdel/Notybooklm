@@ -13,6 +13,11 @@ import {
   synchroniserCarnetsReels,
 } from '~/lib/notebooks';
 import { extraireLiensPage } from '~/lib/page-links';
+import {
+  alimenterCacheSources,
+  lireSourcesCache,
+  purgerCacheDepuisBus,
+} from '~/lib/source-cache';
 import { chargerDonnees, chargerFile } from '~/lib/storage';
 import { estUrlNotebook } from '~/lib/urls';
 import { extraireDepuisOnglet } from '~/lib/youtube';
@@ -61,6 +66,15 @@ async function traiter(message: BackgroundRequest): Promise<BusResult<unknown>> 
 
     case 'LIST_NOTEBOOK_SOURCES':
       return listerSourcesCarnet(message.notebookUrl);
+
+    case 'CACHE_SOURCES':
+      return alimenterCacheSources(message.notebookUrl, message.accountKey);
+
+    case 'LIST_CACHED_SOURCES':
+      return lireSourcesCache(message.notebookUrl, message.accountKey);
+
+    case 'PURGE_SOURCE_CACHE':
+      return purgerCacheDepuisBus(message.accountKey);
 
     case 'FETCH_LINK_FEED':
       return extraireLiensFlux(message.url);

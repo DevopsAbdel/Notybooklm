@@ -33,6 +33,18 @@ export const RPCIDS: CatalogueRpcIds = {
 
 export const RPCIDS_OBSERVES: readonly RpcidObserve[] = [
   {
+    id: 'rLM1Ne',
+    capture: '2026-11-29',
+    observation:
+      'Métadonnées des sources d’un carnet : titre/URL de la source, identifiant, dates de création et de modification. Actif pour listSources. Alimente le cache IndexedDB du Lot A.',
+  },
+  {
+    id: 'VfAZjd',
+    capture: '2026-11-29',
+    observation:
+      'Contenu texte d’une source : la réponse contient un extrait de texte par source et l’identifiant de la source. Réservé au contenu texte des sources (Phase 2) ; documenté et non activé tant que le mapper strict dédié n’est pas validé.',
+  },
+  {
     id: 'ub2Bae',
     capture: '2026-11-29',
     observation:
@@ -48,19 +60,19 @@ export const RPCIDS_OBSERVES: readonly RpcidObserve[] = [
     id: 'hPTbtc',
     capture: '2026-11-29',
     observation:
-      'Réponse = un identifiant de conversation et deux horodatages ; aucun titre ni URL de source. Documenté comme GET_LAST_CONVERSATION_ID. Non activé comme source.',
+      'Réponse = un identifiant de conversation et deux horodatages ; aucun titre ni URL de source, aucun contenu texte. Confirmé comme GET_LAST_CONVERSATION_ID, distinct de VfAZjd. Réservé à l’export du chat en Phase 3. Non activé comme source.',
   },
   {
     id: 'hT54vc',
     capture: '2026-11-29',
     observation:
-      'Déclenché par l’écran Collections ; réponse de configuration utilisateur uniquement. Non activé.',
+      'Déclenché par l’écran Collections ; réponse de configuration utilisateur uniquement. Aucun autre rpcid de Collections n’est apparu lors de la capture de contrôle du 2026-11-29. Non activé.',
   },
   {
     id: 'EylDcb',
     capture: '2026-11-29',
     observation:
-      'Observé en boucle sur une page de carnet, réponse texte courte. Contenu texte d’une source non confirmé. Non activé.',
+      'Observé en boucle sur une page de carnet ; réponse de statistiques d’utilisation. Le contenu texte d’une source est porté par VfAZjd, pas par EylDcb. Non activé.',
   },
   {
     id: 'ozz5Z',

@@ -144,13 +144,47 @@ export interface RealNotebook {
   accountKey: string;
 }
 
+/** Type d'une source, partagé entre le RPC, le DOM et le cache IndexedDB. */
+export type SourceKind = 'url' | 'pdf' | 'video' | 'file' | 'unknown';
+
+/** Disponibilité du texte intégral d'une source dans le cache local. */
+export type SourceTexteStatut = 'non-disponible' | 'disponible';
+
 /** Source déjà présente dans un carnet réel, utilisée pour la détection de doublons. */
 export interface SourceRef {
   url: string;
   title: string;
-  kind: 'url' | 'pdf' | 'video' | 'file' | 'unknown';
+  kind: SourceKind;
   /** Identifiant renvoyé par le RPC ; `url` devient alors une référence locale au carnet. */
   id?: string;
+}
+
+/**
+ * Source mise en cache dans IndexedDB (`lib/db.ts`), jamais dans les deux clés
+ * historiques de `chrome.storage.local`.
+ */
+export interface SourceCache {
+  accountKey: string;
+  notebookId: string;
+  sourceId: string;
+  url: string;
+  title: string;
+  kind: SourceKind;
+  /** Empreinte stable de l'URL ou du texte, `null` tant qu'elle n'est pas calculée. */
+  contentHash: string | null;
+  /** Le plein texte n'est pas activé : VfAZjd est documenté mais non branché. */
+  texte: SourceTexteStatut;
+  updatedAt: number;
+}
+
+/** Extrait de texte associé à une source mise en cache. */
+export interface SnippetCache {
+  id: string;
+  accountKey: string;
+  notebookId: string;
+  sourceId: string;
+  text: string;
+  createdAt: number;
 }
 
 /** Origine des données lues dans la session NotebookLM. */

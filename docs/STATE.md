@@ -141,11 +141,43 @@ Contrôles live (Chrome `9222`) : 1 carnet personnel, titre réel, rôle `owner`
 
 ### Risques résiduels
 
-- `hPTbtc` (contenu texte d'une source) reste **note-only**, non confirmé : le cache des sources réelles n'est pas encore activé.
-- `lib/db.ts` (Dexie/IndexedDB) n'est pas encore introduit : la recherche globale et les artefacts volumineux restent en attente.
+- `hPTbtc` est finalement confirmé comme identifiant de conversation, **pas** comme contenu texte ; `VfAZjd` porte le texte d'une source mais reste non activé tant que son mapper strict n'est pas validé.
+- `lib/db.ts` (Dexie/IndexedDB) n'était pas encore introduit à la fin de la tranche 2 ; voir Lot A ci-dessous.
 - Les Collections Google, les 8 types Studio, la visionneuse, le Podcast Player, les exports avancés et les multi-comptes complets ne sont pas implémentés.
 - `GitHub MCP` nécessite `GITHUB_PERSONAL_ACCESS_TOKEN` dans l'environnement ; l'OAuth générique d'OpenCode n'est pas accepté par le serveur GitHub.
 
+### Prochaine étape (à la fin de la tranche 2)
+
+Capture de contrôle faite le 29/11/2026 : `rLM1Ne` = métadonnées des sources (actif), `VfAZjd` = contenu texte d'une source (consigné, non activé), aucun `rpcid` Collections supplémentaire observé. Plan de la tranche 3 validé : Lot A (Dexie/IndexedDB + cache sources), Lot B (recherche globale Fuse.js), Lot C (Tags/Collections, dossiers, renommage et gestion des carnets en lecture seule stricte).
+
+## Phase 2 — tranche 3, Lot A (29/11/2026)
+
+### Livrée
+
+| Bloc | Résultat | Fichiers |
+| :--- | :--- | :--- |
+| Capture complémentaire | `rLM1Ne` confirmé sur le réseau comme métadonnées des sources ; `VfAZjd` identifié comme contenu texte d'une source (extrait + identifiant) ; `hPTbtc` confirmé non-texte ; aucun `rpcid` Collections supplémentaire. Identifiants consignés avec la date, sans activation non vérifiée. | `lib/rpc/rpcids.ts`, `tests/rpc.test.ts` |
+| Dexie v1 | Base `notybooklm-violet-cache` cloisonnée par `accountKey`, tables `sources` et `snippets`, clé primaire composite `[accountKey+notebookId+sourceId]`, index `accountKey`, `notebookId`, `url`, `kind`, `contentHash`. Champs `kind` et `contentHash` dès la v1. Aucune écriture dans les deux clés historiques. | `lib/db.ts`, `types/models.ts` |
+| Garde-fous | Validation Zod 4 stricte avant écriture, sérialisation des écritures, purge manuelle par compte ou globale, texte marqué `'non-disponible'` tant que `VfAZjd` n'est pas branché. Hook `enregistrerTexteSource()` prêt pour le futur mapper. | `lib/db.ts`, `lib/i18n.ts` |
+| Alimentation du cache | `CACHE_SOURCES` / `LIST_CACHED_SOURCES` / `PURGE_SOURCE_CACHE` : lecture via le `rpcid` vérifié `rLM1Ne` et repli propre sur `CONTENT_LIST_SOURCES`, URL NotebookLM validée avant toute lecture. | `lib/source-cache.ts`, `types/messages.ts`, `entrypoints/background.ts` |
+| Manifeste | Permission `unlimitedStorage` ajoutée pour le cache IndexedDB ; aucune host permission supplémentaire. | `wxt.config.ts` |
+| Tests | 12 nouveaux tests anonymisés avec `fake-indexeddb` : isolation par compte, upsert sans doublon, champs `kind`/`contentHash`, conservation du texte, rejet Zod sans écriture, purge, montée de schéma v1 → v2 sans perte, alimentation via bus et repli. | `tests/db.test.ts`, `tests/source-cache.test.ts` |
+
+### Validations exécutées
+
+```text
+npm test            ✅ 12 fichiers, 79 tests (données 100 % anonymisées)
+npm run typecheck   ✅ 0 erreur
+npm run lint        ✅ 0 erreur
+npm run build       ✅ WXT 0.21.5, permission unlimitedStorage dans le manifeste
+```
+
+### Risques résiduels (après Lot A)
+
+- Le texte intégral des sources n'est pas encore activé (`VfAZjd` documenté pour le contenu des sources, mapper strict à valider) ; `hPTbtc` est réservé à l'export du chat en Phase 3. La recherche du Lot B portera d'abord sur les métadonnées, les notes locales et les extraits déjà mis en cache.
+- Le cache n'est pas encore exploité par le Dashboard (aucun filtre ni affichage dans l'UI) : le Lot B construira l'index de recherche.
+- Les dossiers locaux, les Collections et la gestion des carnets restent au Lot C.
+
 ### Prochaine étape
 
-Plan de la tranche 3 à valider avant tout code : Lot A (Dexie/IndexedDB cloisonné par `accountKey` + cache sources `hPTbtc`), Lot B (recherche globale Fuse.js), Lot C (Tags/Collections, dossiers de sources, renommage et gestion des carnets en lecture seule stricte). Aucune phase suivante ne sera lancée sans nouveau feu vert.
+Lot B : recherche globale `Fuse.js` sur carnets, tags, sources, URLs et snippets, avec filtres par type et par sous-type de source, et mise en évidence des correspondances dans leur contexte. Feu vert requis avant tout code.

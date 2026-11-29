@@ -311,6 +311,7 @@ export const fr = {
     rpcSessionMissing: 'Session Google invalide : reconnectez-vous à NotebookLM.',
     rpcInvalidResponse: 'Réponse RPC inattendue.',
     rpcForbidden: 'Domaine RPC non autorisé.',
+    cacheInvalid: 'Donnée de cache invalide : rien n’a été enregistré.',
   },
   content: {
     openPanel: 'Ouvrir NotebookLM Violet',

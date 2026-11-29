@@ -72,15 +72,16 @@ describe('lib/rpc — session', () => {
 });
 
 describe('lib/rpc — registre', () => {
-  it('n’active que les rpcid personnels capturés et consigne les autres sans les activer', () => {
+  it('active les rpcid vérifiés et consigne les observations sans activer les autres', () => {
     expect(RPCIDS.listNotebooks).toBe('rBs0R');
     expect(RPCIDS.listSources).toBe('rLM1Ne');
     const observés = RPCIDS_OBSERVES.map((entree) => entree.id);
+    expect(observés).toContain('rLM1Ne');
+    expect(observés).toContain('VfAZjd');
     expect(observés).toContain('hPTbtc');
     expect(observés).toContain('ub2Bae');
     expect(observés).toContain('izAoDd');
     expect(observés).not.toContain('rBs0R');
-    expect(observés).not.toContain('rLM1Ne');
     expect(RPCIDS_OBSERVES.every((entree) => entree.capture === '2026-11-29')).toBe(true);
   });
 });

@@ -20,6 +20,8 @@ export default defineConfig({
       'scripting',
       'activeTab',
       'clipboardWrite',
+      // IndexedDB uniquement : aucun appel réseau ni stockage de télémétrie.
+      'unlimitedStorage',
     ],
     host_permissions: [
       'https://notebooklm.google.com/*',
