@@ -33,6 +33,8 @@ const dossierSchema = z
     name: z.string().min(1),
     parentId: z.string().nullable(),
     createdAt: z.number().finite(),
+    accountKey: z.string().min(1).default(COMPTE_LOCAL),
+    notebookId: z.string().nullable().default(null),
   })
   .strict();
 
@@ -150,6 +152,8 @@ const ancienSchema = z
           name: z.string(),
           parentId: z.string().nullable().optional(),
           createdAt: z.number().optional(),
+          accountKey: z.string().optional(),
+          notebookId: z.string().nullable().optional(),
         }),
       )
       .optional(),
@@ -251,6 +255,8 @@ export function migrerDonnees(brut: unknown): MigrationResult {
     name: dossier.name,
     parentId: dossier.parentId ?? null,
     createdAt: dossier.createdAt ?? maintenant,
+    accountKey: dossier.accountKey ?? COMPTE_LOCAL,
+    notebookId: dossier.notebookId ?? null,
   }));
   const tags: Tag[] = (source.tags ?? []).map((tag) => ({
     id: tag.id,
@@ -354,6 +360,19 @@ export function modifierDonneesAtomiquement(
     () => undefined,
   );
   return tache;
+}
+
+/** Remplace le contenu d'un brouillon par un état déjà validé (copie profonde). */
+export function copierDonnees(source: AppData, cible: AppData): void {
+  const copie = JSON.parse(JSON.stringify(source)) as Record<string, unknown>;
+  const destination = cible as unknown as Record<string, unknown>;
+  for (const cle of Object.keys(destination)) delete destination[cle];
+  Object.assign(destination, copie);
+}
+
+/** Restaure un snapshot complet (Undo) sans contourner la file d'écritures. */
+export function restaurerDonnees(snapshot: AppData): Promise<AppData> {
+  return modifierDonneesAtomiquement((brouillon) => copierDonnees(snapshot, brouillon));
 }
 
 export function creerFileVide(): ImportQueue {

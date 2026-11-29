@@ -1,5 +1,6 @@
 import Icon from './Icon';
 
+import { t } from '~/lib/i18n';
 import { useToastStore } from '~/lib/toast';
 
 const couleurs = {
@@ -22,7 +23,7 @@ export default function Toasts() {
     <div
       className="pointer-events-none fixed bottom-4 left-4 right-4 z-50 flex flex-col gap-2"
       role="region"
-      aria-label="Notifications"
+      aria-label={t.common.notifications}
     >
       {toasts.map((toast) => (
         <div
@@ -36,7 +37,7 @@ export default function Toasts() {
             type="button"
             onClick={() => dismiss(toast.id)}
             className="nb-focus rounded p-1 hover:bg-white/10"
-            aria-label="Fermer la notification"
+            aria-label={t.common.closeNotification}
           >
             <Icon name="x" size={14} />
           </button>

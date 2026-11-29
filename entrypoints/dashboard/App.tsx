@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 
 import EmptyState from '~/components/ui/EmptyState';
@@ -9,6 +9,9 @@ import Toasts from '~/components/ui/Toasts';
 import { t } from '~/lib/i18n';
 import { notify } from '~/lib/toast';
 import { useAppStore } from '~/lib/store';
+import { restaurerDonnees } from '~/lib/storage';
+import { estChampTexte } from '~/lib/undo';
+import { useUndoStore } from '~/lib/undo-store';
 import { sendToBackground } from '~/types/messages';
 
 import GlobalSearch from './GlobalSearch';
@@ -28,10 +31,31 @@ export default function App() {
   const initialiser = useAppStore((etat) => etat.initialiser);
   const chargement = useAppStore((etat) => etat.chargement);
   const erreur = useAppStore((etat) => etat.erreur);
+  const actualiserDonnees = useAppStore((etat) => etat.actualiserDonnees);
+  const profondeurUndo = useUndoStore((etat) => etat.profondeur);
+  const annulerUndo = useUndoStore((etat) => etat.annuler);
+
+  const annuler = useCallback(async () => {
+    const snapshot = annulerUndo();
+    if (!snapshot) return;
+    await restaurerDonnees(snapshot);
+    await actualiserDonnees();
+  }, [annulerUndo, actualiserDonnees]);
 
   useEffect(() => {
     void initialiser();
   }, [initialiser]);
+
+  useEffect(() => {
+    function surClavier(evenement: KeyboardEvent) {
+      if (!(evenement.ctrlKey || evenement.metaKey)) return;
+      if (evenement.key.toLowerCase() !== 'z' || estChampTexte(evenement.target)) return;
+      evenement.preventDefault();
+      void annuler();
+    }
+    window.addEventListener('keydown', surClavier);
+    return () => window.removeEventListener('keydown', surClavier);
+  }, [annuler]);
 
   if (chargement) {
     return (
@@ -72,6 +96,16 @@ export default function App() {
             <h1 className="text-lg font-bold tracking-tight">{t.app.name}</h1>
             <p className="text-[11px] text-texte-muted">{t.app.tagline}</p>
           </div>
+          <button
+            type="button"
+            className="nb-focus rounded-lg border border-bordure bg-surface px-3 py-2 text-xs font-semibold text-texte hover:border-secondary disabled:opacity-50"
+            aria-label={t.common.undo}
+            title={t.common.undo}
+            disabled={profondeurUndo === 0}
+            onClick={() => void annuler()}
+          >
+            {t.common.undo}
+          </button>
           <button
             type="button"
             className="nb-focus rounded-lg border border-bordure bg-surface px-3 py-2 text-xs font-semibold text-texte hover:border-secondary"

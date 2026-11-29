@@ -10,6 +10,14 @@ import { notify } from '~/lib/toast';
 import { useAppStore } from '~/lib/store';
 import { sendToBackground } from '~/types/messages';
 
+import { estCarnetModifiable, creerCarnetLocal, supprimerCarnetLocal } from '~/lib/notebooks-locaux';
+import { copierDonnees } from '~/lib/storage';
+import { useUndoStore } from '~/lib/undo-store';
+
+import RenamePanel from '../RenamePanel';
+import SourceFoldersPanel from '../SourceFoldersPanel';
+import TagsCollectionsManager from '../TagsCollectionsManager';
+
 import type { Notebook, SessionNotebook } from '~/types/models';
 
 const ENTREE_ACCUEIL = 'https://notebook.google.com/';
@@ -17,7 +25,27 @@ const ENTREE_ACCUEIL = 'https://notebook.google.com/';
 type ModeAffichage = 'list' | 'grid';
 type VueDonnees = 'tags' | 'collections';
 
-function CarteCarnet({ carnet, compact }: { carnet: Notebook; compact: boolean }) {
+interface CarteCarnetProps {
+  carnet: Notebook;
+  compact: boolean;
+  surDossiers: () => void;
+  surRenommer: () => void;
+  surSupprimer: () => void;
+  suppressionEnAttente: boolean;
+  onConfirmerSuppression: () => void;
+  onAnnulerSuppression: () => void;
+}
+
+function CarteCarnet({
+  carnet,
+  compact,
+  surDossiers,
+  surRenommer,
+  surSupprimer,
+  suppressionEnAttente,
+  onConfirmerSuppression,
+  onAnnulerSuppression,
+}: CarteCarnetProps) {
   const tags = useAppStore((etat) => etat.data?.tags ?? []);
   const etiquettes = carnet.tagIds.flatMap((id) => {
     const tag = tags.find((candidat) => candidat.id === id);
@@ -50,7 +78,47 @@ function CarteCarnet({ carnet, compact }: { carnet: Notebook; compact: boolean }
         >
           <Icon name="link" size={14} />
         </button>
+        {estCarnetModifiable(carnet) && (
+          <>
+            <button
+              type="button"
+              className="nb-focus rounded p-1 text-secondary hover:bg-primary/10"
+              aria-label={t.dashboard.organization.folderTitle}
+              title={t.dashboard.organization.folderTitle}
+              onClick={surDossiers}
+            >
+              <Icon name="folder" size={14} />
+            </button>
+            <button
+              type="button"
+              className="nb-focus rounded p-1 text-secondary hover:bg-primary/10"
+              aria-label={`${t.common.rename} ${carnet.title}`}
+              onClick={surRenommer}
+            >
+              <Icon name="edit" size={14} />
+            </button>
+            <button
+              type="button"
+              className="nb-focus rounded p-1 text-erreur hover:bg-erreur/10"
+              aria-label={`${t.common.delete} ${carnet.title}`}
+              onClick={surSupprimer}
+            >
+              <Icon name="trash" size={14} />
+            </button>
+          </>
+        )}
       </div>
+      {suppressionEnAttente && (
+        <div role="alert" className="mt-2 flex items-center gap-2 rounded border border-erreur/40 bg-erreur/10 p-2 text-[11px]">
+          <span className="min-w-0 flex-1 text-erreur">{t.dashboard.organization.confirmNotebookDelete}</span>
+          <button type="button" className="nb-focus rounded px-2 py-1 text-erreur" onClick={onConfirmerSuppression}>
+            {t.common.yes}
+          </button>
+          <button type="button" className="nb-focus rounded px-2 py-1 text-texte-muted" onClick={onAnnulerSuppression}>
+            {t.common.no}
+          </button>
+        </div>
+      )}
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] text-secondary">
           {libelleBadgeCarnet(carnet)}
@@ -76,7 +144,10 @@ function CarteCarnet({ carnet, compact }: { carnet: Notebook; compact: boolean }
 
 export default function NotebooksTab() {
   const carnets = useAppStore((etat) => etat.data?.notebooks ?? []);
+  const donnees = useAppStore((etat) => etat.data);
+  const modifier = useAppStore((etat) => etat.modifierDonnees);
   const actualiserDonnees = useAppStore((etat) => etat.actualiserDonnees);
+  const enregistrerUndo = useUndoStore((etat) => etat.enregistrer);
   const [session, setSession] = useState<SessionNotebook>({
     connecte: false,
     domaine: null,
@@ -86,6 +157,12 @@ export default function NotebooksTab() {
   const [occupe, setOccupe] = useState(false);
   const [mode, setMode] = useState<ModeAffichage>('list');
   const [vue, setVue] = useState<VueDonnees>('tags');
+  const [creation, setCreation] = useState(false);
+  const [nouveauTitre, setNouveauTitre] = useState('');
+  const [nouvelleUrl, setNouvelleUrl] = useState('');
+  const [suppression, setSuppression] = useState<string | null>(null);
+  const [carnetDossiers, setCarnetDossiers] = useState<string | null>(null);
+  const [renommageCarnets, setRenommageCarnets] = useState(false);
 
   const charger = useCallback(async (ouvrirSiAbsent: boolean) => {
     setLectureEnCours(true);
@@ -138,8 +215,41 @@ export default function NotebooksTab() {
     }
   }
 
+  function snapshot() {
+    const avant = useAppStore.getState().data;
+    if (avant) enregistrerUndo(avant);
+  }
+
+  async function creerLocal() {
+    if (!donnees || !nouveauTitre.trim()) return;
+    snapshot();
+    const resultat = creerCarnetLocal(donnees, nouveauTitre, nouvelleUrl);
+    await modifier((brouillon) => copierDonnees(resultat, brouillon));
+    setNouveauTitre('');
+    setNouvelleUrl('');
+    setCreation(false);
+    notify.success(t.dashboard.organization.notebookCreated);
+  }
+
+  async function confirmerSuppression(carnet: Notebook) {
+    if (!donnees) return;
+    snapshot();
+    const resultat = supprimerCarnetLocal(donnees, carnet);
+    await modifier((brouillon) => copierDonnees(resultat, brouillon));
+    const nettoyage = await sendToBackground({
+      type: 'PURGE_NOTEBOOK_CACHE',
+      notebookId: carnet.notebookId ?? carnet.id,
+      accountKey: carnet.accountKey,
+    });
+    if (!nettoyage.ok) notify.error(nettoyage.error.message);
+    if (carnetDossiers === carnet.id) setCarnetDossiers(null);
+    setSuppression(null);
+    notify.success(t.dashboard.organization.notebookDeleted);
+  }
+
   const mesCarnets = carnets.filter((carnet) => carnet.role !== 'viewer');
   const partages = carnets.filter((carnet) => carnet.role === 'viewer');
+  const carnetSelectionne = carnets.find((carnet) => carnet.id === carnetDossiers) ?? null;
   const grille = mode === 'grid' ? 'sm:grid-cols-2 lg:grid-cols-3' : 'sm:grid-cols-1';
   const libelleConnexion =
     session.connecte && session.domaine
@@ -248,19 +358,33 @@ export default function NotebooksTab() {
             icon="plus"
             variante="secondaire"
             className="ml-auto"
-            onClick={() => {
-              void sendToBackground({ type: 'OPEN_SIDE_PANEL' }).then((resultat) => {
-                if (!resultat.ok) notify.error(resultat.error.message);
-              });
-            }}
+            aria-expanded={creation}
+            onClick={() => setCreation((etat) => !etat)}
           >
             {t.dashboard.newLocal}
           </Button>
         </div>
 
-        {vue === 'collections' && (
-          <p className="nb-texte-attenue mt-3 text-xs">{t.dashboard.collectionsHint}</p>
+        {creation && (
+          <div className="mt-3 grid gap-2 rounded-lg border border-primary/30 bg-fond p-3 sm:grid-cols-[1fr_1fr_auto]">
+            <label className="nb-texte-attenue block text-xs">
+              {t.dashboard.organization.notebookTitle}
+              <input className="nb-champ mt-1 w-full" value={nouveauTitre} onChange={(evenement) => setNouveauTitre(evenement.target.value)} />
+            </label>
+            <label className="nb-texte-attenue block text-xs">
+              {t.dashboard.organization.notebookUrl}
+              <input className="nb-champ mt-1 w-full" value={nouvelleUrl} placeholder={t.dashboard.organization.notebookUrlPlaceholder} onChange={(evenement) => setNouvelleUrl(evenement.target.value)} />
+            </label>
+            <div className="flex items-end gap-2">
+              <Button variante="secondaire" onClick={() => setCreation(false)}>{t.common.cancel}</Button>
+              <Button onClick={() => void creerLocal()} disabled={!nouveauTitre.trim()}>{t.common.create}</Button>
+            </div>
+          </div>
         )}
+
+        <div className="mt-3">
+          <TagsCollectionsManager vue={vue} />
+        </div>
       </Card>
 
       <Card title={`${t.dashboard.myNotebooks} (${mesCarnets.length})`}>
@@ -269,7 +393,17 @@ export default function NotebooksTab() {
         ) : (
           <ul className={`grid grid-cols-1 gap-2 ${grille}`}>
             {mesCarnets.map((carnet) => (
-              <CarteCarnet key={carnet.id} carnet={carnet} compact={mode === 'grid'} />
+              <CarteCarnet
+                key={carnet.id}
+                carnet={carnet}
+                compact={mode === 'grid'}
+                surDossiers={() => setCarnetDossiers(carnet.id)}
+                surRenommer={() => setRenommageCarnets(true)}
+                surSupprimer={() => setSuppression(carnet.id)}
+                suppressionEnAttente={suppression === carnet.id}
+                onConfirmerSuppression={() => void confirmerSuppression(carnet)}
+                onAnnulerSuppression={() => setSuppression(null)}
+              />
             ))}
           </ul>
         )}
@@ -281,11 +415,48 @@ export default function NotebooksTab() {
         ) : (
           <ul className={`grid grid-cols-1 gap-2 ${grille}`}>
             {partages.map((carnet) => (
-              <CarteCarnet key={carnet.id} carnet={carnet} compact={mode === 'grid'} />
+              <CarteCarnet
+                key={carnet.id}
+                carnet={carnet}
+                compact={mode === 'grid'}
+                surDossiers={() => undefined}
+                surRenommer={() => undefined}
+                surSupprimer={() => undefined}
+                suppressionEnAttente={false}
+                onConfirmerSuppression={() => undefined}
+                onAnnulerSuppression={() => undefined}
+              />
             ))}
           </ul>
         )}
       </Card>
+
+      {carnetSelectionne && (
+        <Card title={`${t.dashboard.organization.folderTitle} — ${carnetSelectionne.title}`}>
+          <SourceFoldersPanel carnet={carnetSelectionne} />
+        </Card>
+      )}
+
+      {renommageCarnets && (
+        <RenamePanel
+          titre={t.dashboard.organization.renameTitle}
+          elements={mesCarnets.map((carnet) => ({ id: carnet.id, nom: carnet.title }))}
+          existants={mesCarnets.map((carnet) => carnet.title)}
+          onFermer={() => setRenommageCarnets(false)}
+          onAppliquer={async (updates) => {
+            if (!donnees) return;
+            snapshot();
+            await modifier((brouillon) => {
+              for (const update of updates) {
+                const carnet = brouillon.notebooks.find((candidat) => candidat.id === update.id);
+                if (carnet && estCarnetModifiable(carnet)) carnet.title = update.nom;
+              }
+            });
+            setRenommageCarnets(false);
+            notify.success(t.dashboard.organization.renameApplied);
+          }}
+        />
+      )}
     </div>
   );
 }

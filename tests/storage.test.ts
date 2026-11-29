@@ -134,6 +134,42 @@ describe('lib/storage — migration Zod', () => {
       notes: 'notes conservées',
       tagIds: ['t1'],
     });
+    expect(resultat.data.folders[0]).toMatchObject({
+      id: 'd1',
+      name: 'Recherche',
+      parentId: null,
+      accountKey: 'default',
+      notebookId: null,
+    });
+  });
+
+  it('conserve le cloisonnement d’un dossier déjà migré', () => {
+    const dejaMigre = {
+      schemaVersion: 2,
+      folders: [
+        {
+          id: 'd2',
+          name: 'Sources du carnet',
+          parentId: null,
+          createdAt: 10,
+          accountKey: 'authuser-1',
+          notebookId: 'abc',
+        },
+      ],
+      tags: [],
+      notebooks: [],
+      prompts: [],
+      settings: PARAMETRES_DEFAUT,
+      seeded: true,
+    };
+
+    const resultat = migrerDonnees(dejaMigre);
+
+    expect(resultat.migrated).toBe(false);
+    expect(resultat.data.folders[0]).toMatchObject({
+      accountKey: 'authuser-1',
+      notebookId: 'abc',
+    });
   });
 
   it('rejette une structure réellement invalide', () => {

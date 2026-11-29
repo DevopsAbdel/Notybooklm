@@ -43,6 +43,7 @@ function source(id: string, title: string, kind: SourceKind = 'url'): SourceCach
     kind,
     contentHash: null,
     texte: 'non-disponible',
+    folderId: null,
     updatedAt: 1,
   };
 }
@@ -156,7 +157,9 @@ describe('lib/search — score pondéré et filtres', () => {
     const sourceAutreCompte: SourceCache = { ...source('src-2', 'Commun'), accountKey: 'compte-b' };
     const extraitAutreCompte: SnippetCache = { ...extrait('src-2', 'Commun'), accountKey: 'compte-b' };
     const tags = [{ id: 'tag-a', name: 'Commun', color: '#8B5CF6' as const, createdAt: 1 }];
-    const dossiers = [{ id: 'dossier-a', name: 'Commun', parentId: null, createdAt: 1 }];
+    const dossiers = [
+      { id: 'dossier-a', name: 'Commun', parentId: null, createdAt: 1, accountKey: 'compte-a', notebookId: 'n1' },
+    ];
     const index = construireIndex(
       donnees(
         [carnet('n1', 'Carnet', { tagIds: ['tag-a'], folderId: 'dossier-a' })],

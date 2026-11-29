@@ -46,6 +46,7 @@ const sourceSchema = z.strictObject({
   kind: kindSchema,
   contentHash: empreinteSchema,
   texte: z.enum(['non-disponible', 'disponible']),
+  folderId: z.string().nullable().default(null),
   updatedAt: z.number().int().nonnegative(),
 });
 
@@ -136,6 +137,7 @@ export async function enregistrerSources(
     const enregistrements: SourceCache[] = [];
 
     for (const [index, entree] of entrees.entries()) {
+      const precedente = precedentes[index];
       const analyse = sourceSchema.safeParse({
         accountKey,
         notebookId,
@@ -145,10 +147,10 @@ export async function enregistrerSources(
         kind: entree.kind,
         contentHash: empreinteSource(`${entree.url}\n${entree.title}`),
         texte: 'non-disponible',
+        folderId: precedente?.folderId ?? null,
         updatedAt: maintenant,
       });
       if (!analyse.success) throw erreurDonnees();
-      const precedente = precedentes[index];
       enregistrements.push({
         ...analyse.data,
         texte: precedente?.texte ?? 'non-disponible',
@@ -160,6 +162,11 @@ export async function enregistrerSources(
   });
 }
 
+/** Les enregistrements écrits avant l'ajout de `folderId` n'ont pas ce champ. */
+function normaliserSource(source: SourceCache): SourceCache {
+  return { ...source, folderId: source.folderId ?? null };
+}
+
 /** Lit les sources mises en cache pour un compte et un carnet donnés. */
 export async function lireSources(
   accountKey: string,
@@ -169,7 +176,11 @@ export async function lireSources(
   if (!compteSchema.safeParse(accountKey).success || !identifiantSchema.safeParse(notebookId).success) {
     throw erreurDonnees();
   }
-  return base.sources.where('[accountKey+notebookId]').equals([accountKey, notebookId]).toArray();
+  const sources = await base.sources
+    .where('[accountKey+notebookId]')
+    .equals([accountKey, notebookId])
+    .toArray();
+  return sources.map(normaliserSource);
 }
 
 /** Lit toutes les sources d'un compte, tous carnets confondus. */
@@ -178,7 +189,8 @@ export async function lireSourcesCompte(
   base: BaseCache = instance,
 ): Promise<SourceCache[]> {
   if (!compteSchema.safeParse(accountKey).success) throw erreurDonnees();
-  return base.sources.where('accountKey').equals(accountKey).toArray();
+  const sources = await base.sources.where('accountKey').equals(accountKey).toArray();
+  return sources.map(normaliserSource);
 }
 
 /** Lit tous les extraits de texte d'un compte, pour l'index de recherche. */
@@ -204,6 +216,94 @@ export async function supprimerSource(
     await base.snippets.where('[accountKey+notebookId+sourceId]').equals(cle).delete();
     await base.sources.delete(cle);
     return 1;
+  });
+}
+
+/** Déplace plusieurs sources d'un carnet vers un dossier (ou `null` pour aucun). */
+export async function deplacerSourcesVersDossier(
+  accountKey: string,
+  notebookId: string,
+  sourceIds: readonly string[],
+  folderId: string | null,
+  base: BaseCache = instance,
+): Promise<number> {
+  return enFile(async () => {
+    if (
+      !compteSchema.safeParse(accountKey).success ||
+      !identifiantSchema.safeParse(notebookId).success ||
+      (folderId !== null && !identifiantSchema.safeParse(folderId).success)
+    ) {
+      throw erreurDonnees();
+    }
+    const uniques = [...new Set(sourceIds)];
+    if (uniques.some((id) => !identifiantSchema.safeParse(id).success)) throw erreurDonnees();
+    const maintenant = Date.now();
+    let deplaces = 0;
+    await base.transaction('rw', base.sources, async () => {
+      for (const sourceId of uniques) {
+        const cle: [string, string, string] = [accountKey, notebookId, sourceId];
+        deplaces += await base.sources.update(cle, { folderId, updatedAt: maintenant });
+      }
+    });
+    return deplaces;
+  });
+}
+
+/** Renomme les libellés locaux des sources d'un carnet. */
+export async function renommerSources(
+  accountKey: string,
+  notebookId: string,
+  updates: ReadonlyArray<{ sourceId: string; titre: string }>,
+  base: BaseCache = instance,
+): Promise<number> {
+  return enFile(async () => {
+    if (
+      !compteSchema.safeParse(accountKey).success ||
+      !identifiantSchema.safeParse(notebookId).success ||
+      updates.some(
+        (update) =>
+          !identifiantSchema.safeParse(update.sourceId).success ||
+          !update.titre.trim() ||
+          update.titre.length > 2_000,
+      )
+    ) {
+      throw erreurDonnees();
+    }
+    const maintenant = Date.now();
+    let modifies = 0;
+    await base.transaction('rw', base.sources, async () => {
+      for (const update of updates) {
+        const cle: [string, string, string] = [accountKey, notebookId, update.sourceId];
+        modifies += await base.sources.update(cle, {
+          title: update.titre.trim(),
+          updatedAt: maintenant,
+        });
+      }
+    });
+    return modifies;
+  });
+}
+
+/** Purge complète du cache d'un carnet, utilisée après suppression locale. */
+export async function purgerCacheCarnet(
+  accountKey: string,
+  notebookId: string,
+  base: BaseCache = instance,
+): Promise<number> {
+  return enFile(async () => {
+    if (!compteSchema.safeParse(accountKey).success || !identifiantSchema.safeParse(notebookId).success) {
+      throw erreurDonnees();
+    }
+    const cle: [string, string] = [accountKey, notebookId];
+    const [sources, snippets] = await Promise.all([
+      base.sources.where('[accountKey+notebookId]').equals(cle).count(),
+      base.snippets.where('[accountKey+notebookId]').equals(cle).count(),
+    ]);
+    await Promise.all([
+      base.sources.where('[accountKey+notebookId]').equals(cle).delete(),
+      base.snippets.where('[accountKey+notebookId]').equals(cle).delete(),
+    ]);
+    return sources + snippets;
   });
 }
 

@@ -55,6 +55,20 @@ export type BackgroundRequest =
   | { type: 'CACHE_SOURCES'; notebookUrl: string; accountKey?: string }
   | { type: 'LIST_CACHED_SOURCES'; notebookUrl: string; accountKey?: string }
   | { type: 'PURGE_SOURCE_CACHE'; accountKey?: string }
+  | { type: 'PURGE_NOTEBOOK_CACHE'; notebookId: string; accountKey?: string }
+  | {
+      type: 'MOVE_SOURCES_TO_FOLDER';
+      notebookId: string;
+      sourceIds: string[];
+      folderId: string | null;
+      accountKey?: string;
+    }
+  | {
+      type: 'RENAME_CACHED_SOURCES';
+      notebookId: string;
+      updates: Array<{ sourceId: string; titre: string }>;
+      accountKey?: string;
+    }
   | {
       type: 'SEARCH_GLOBAL';
       requete: string;
@@ -91,6 +105,9 @@ export interface BackgroundResponseMap {
   CACHE_SOURCES: { cached: number };
   LIST_CACHED_SOURCES: SourceCache[];
   PURGE_SOURCE_CACHE: { removed: number };
+  PURGE_NOTEBOOK_CACHE: { removed: number };
+  MOVE_SOURCES_TO_FOLDER: { moved: number };
+  RENAME_CACHED_SOURCES: { renamed: number };
   SEARCH_GLOBAL: ResultatRecherche[];
   FETCH_LINK_FEED: DiscoveredLink[];
   EXTRACT_PAGE_LINKS: DiscoveredLink[];

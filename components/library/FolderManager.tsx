@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { nanoid } from 'nanoid';
 
 import Button from '~/components/ui/Button';
+import { COMPTE_LOCAL } from '~/lib/defaults';
 import EmptyState from '~/components/ui/EmptyState';
 import Icon from '~/components/ui/Icon';
 import { t } from '~/lib/i18n';
@@ -38,6 +39,8 @@ export default function FolderManager() {
           name: titre,
           parentId: parentId || null,
           createdAt: Date.now(),
+          accountKey: COMPTE_LOCAL,
+          notebookId: null,
         });
       }
     });

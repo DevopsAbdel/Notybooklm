@@ -213,3 +213,42 @@ npm run build       ✅ WXT 0.21.5
 ### Prochaine étape
 
 Lot C : 50 dossiers par carnet, glisser-déposer, déplacement groupé de sources, renommage groupé (Remplacer / Préfixe-Suffixe / Personnalisé) et lecture seule stricte sur `Partagés avec moi`. Feu vert requis avant tout code.
+
+## Phase 2 — tranche 3, Lot C — clôture de la Phase 2 (29/11/2026)
+
+### Livrée
+
+| Bloc | Résultat | Fichiers |
+| :--- | :--- | :--- |
+| Vue à deux volets | `TagsCollectionsManager` affiche la liste des tags à gauche et les actions (fusion, renommage, conversion) à droite. L'onglet « Collections Google » bascule sur un état « en attente de capture RPC (hT54vc) » : aucun `rpcid` n'est inventé et le bouton de conversion reste désactivé avec une info-bulle i18n. | `entrypoints/dashboard/TagsCollectionsManager.tsx`, `entrypoints/dashboard/tabs/NotebooksTab.tsx`, `lib/i18n.ts` |
+| Fusion de tags | Fusion d'un tag ou d'un groupe vers une cible, réécriture de toutes les références (carnets et prompts) avec déduplication. Tout tag rattaché à un carnet `viewer` est verrouillé. | `lib/tags.ts`, `tests/tags.test.ts` |
+| Undo local | Pile en mémoire (20 snapshots, non persistée), bouton dans l'en-tête du Dashboard et `Ctrl/Cmd+Z` ignoré dans les `<input>`, `<textarea>` et `contenteditable`. La restaure passe par `modifierDonneesAtomiquement()` puis rafraîchit le store. | `lib/undo.ts`, `lib/undo-store.ts`, `lib/storage.ts`, `entrypoints/dashboard/App.tsx`, `tests/undo.test.ts` |
+| Dossiers de sources | Jusqu'à **50 dossiers par carnet** (pas par source), cloisonnés par `accountKey` + `notebookId` dès la v1 du schéma applicatif. Création, renommage, suppression avec détachement des enfants, réorganisation par glisser-déposer **et** par boutons clavier Monter/Descendre. | `lib/source-folders.ts`, `types/models.ts`, `lib/storage.ts`, `entrypoints/dashboard/SourceFoldersPanel.tsx`, `tests/source-folders.test.ts` |
+| Déplacement groupé | `MOVE_SOURCES_TO_FOLDER` déplace plusieurs sources du cache vers un dossier ou les retire toutes ; le champ `folderId` est ajouté aux sources Dexie sans montée de version (champ non indexé, normalisé à la lecture). | `lib/db.ts`, `types/messages.ts`, `entrypoints/background.ts`, `tests/db.test.ts` |
+| Renommage | Trois modes (`Remplacer`, `Préfixe / Suffixe`, `Personnalisé` avec `{nom}`, `{index}`, `{n}`), aperçu avant/après en temps réel, détection des noms vides et des conflits internes ou avec les noms existants, annulation avant application. Applicable aux dossiers, carnets locaux, tags et libellés locaux de sources. | `lib/rename.ts`, `entrypoints/dashboard/RenamePanel.tsx`, `tests/rename.test.ts` |
+| Carnets locaux | Création (URL validée par Zod) et suppression avec confirmation explicite ; nettoyage des tags devenus orphelins, des dossiers du carnet et du cache Dexie via `PURGE_NOTEBOOK_CACHE`. Garde-fou strict sur `role: 'viewer'` / `Partagés avec moi` : aucune action destructive ni renommage. | `lib/notebooks-locaux.ts`, `lib/source-folders.ts`, `lib/db.ts`, `entrypoints/dashboard/tabs/NotebooksTab.tsx`, `tests/notebooks-locaux.test.ts` |
+| Export / import | aller-retour `serialiserBackup()` → `analyserBackup()` préserve `accountKey`, `notebookId` et les références ; la fusion remappe désormais les identifiants en conflit dans une **première passe** avant de réécrire `parentId`, `folderId`, `notebookId` et `tagIds`. Migration v1 → v2 sans perte. | `lib/backup.ts`, `lib/storage.ts`, `tests/backup.test.ts`, `tests/storage.test.ts` |
+| Qualité | Toutes les chaînes visibles et `aria-label` du Lot C passent par `lib/i18n.ts` (y compris les toasts existants). Thème violet sombre conservé, zéro `any`, bus typé exhaustif. | `lib/i18n.ts`, `components/ui/Toasts.tsx`, `types/messages.ts` |
+
+### Validations exécutées
+
+```text
+npm test            ✅ 19 fichiers, 117 tests (données 100 % anonymisées)
+npm run typecheck   ✅ 0 erreur
+npm run lint        ✅ 0 erreur
+npm run build       ✅ WXT 0.21.5, Vite 8.4.0
+```
+
+### État final de la Phase 2
+
+Tranches 1, 2 et 3 (Lots A, B, C) livrées. Les deux clés historiques `notybooklm-violet:data` et `notybooklm-violet:queue` restent intactes ; le cache IndexedDB `notybooklm-violet-cache` reste cloisonné par `accountKey` et purgé manuellement. Aucune télémétrie, aucun serveur applicatif, aucun `rpcid` non vérifié activé. `hPTbtc` reste réservé à l'export du chat en Phase 3, `VfAZjd` au texte intégral des sources.
+
+### Risques résiduels (hors Phase 2)
+
+- Le texte intégral des sources n'est pas activé : la recherche et le renommage local ne portent que sur les métadonnées, notes et extraits en cache.
+- Les Collections Google restent en attente d'une capture RPC validée ; la vue est volontairement non destructive.
+- Les 8 types Studio, la visionneuse, le Podcast Player, les exports avancés et la gestion multi-comptes complète relèvent des phases suivantes.
+
+### Prochaine étape
+
+Phase 3 (export du chat via `hPTbtc`, Studio) : feu vert explicite requis avant tout code.

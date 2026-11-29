@@ -47,23 +47,6 @@ export function analyserBackup(texte: string): MigrationResult {
   return migrerDonnees(sansDate);
 }
 
-function remapper<T extends { id: string }>(
-  elements: T[],
-  idsExistants: Set<string>,
-  correspondances: Map<string, string>,
-): T[] {
-  return elements.map((element) => {
-    if (!idsExistants.has(element.id)) {
-      idsExistants.add(element.id);
-      return element;
-    }
-    const nouvelId = nanoid();
-    correspondances.set(element.id, nouvelId);
-    idsExistants.add(nouvelId);
-    return { ...element, id: nouvelId };
-  });
-}
-
 function ref(ancien: string, correspondances: Map<string, string>): string {
   return correspondances.get(ancien) ?? ancien;
 }
@@ -84,27 +67,49 @@ export function fusionnerDonnees(actuelles: AppData, importees: AppData): AppDat
   );
   const correspondances = new Map<string, string>();
 
-  const dossiers = remapper(importees.folders, idsExistants, correspondances).map((dossier) => ({
-    ...dossier,
-    parentId: dossier.parentId === null ? null : ref(dossier.parentId, correspondances),
-  }));
-  const tags = remapper(importees.tags, idsExistants, correspondances);
-  const carnets = remapper(importees.notebooks, idsExistants, correspondances).map((carnet) => ({
-    ...carnet,
-    folderId: carnet.folderId === null ? null : ref(carnet.folderId, correspondances),
-    tagIds: carnet.tagIds.map((id) => ref(id, correspondances)),
-  }));
-  const prompts = remapper(importees.prompts, idsExistants, correspondances).map((prompt) => ({
-    ...prompt,
-    tagIds: prompt.tagIds.map((id) => ref(id, correspondances)),
-  }));
+  /** Première passe : réserver les identifiants avant de réécrire les références. */
+  function reserver(ancien: string): string {
+    if (!idsExistants.has(ancien)) {
+      idsExistants.add(ancien);
+      return ancien;
+    }
+    const nouvelId = nanoid();
+    correspondances.set(ancien, nouvelId);
+    idsExistants.add(nouvelId);
+    return nouvelId;
+  }
+
+  const dossiers = importees.folders.map((dossier) => ({ ...dossier, id: reserver(dossier.id) }));
+  const tags = importees.tags.map((tag) => ({ ...tag, id: reserver(tag.id) }));
+  const carnets = importees.notebooks.map((carnet) => ({ ...carnet, id: reserver(carnet.id) }));
+  const prompts = importees.prompts.map((prompt) => ({ ...prompt, id: reserver(prompt.id) }));
 
   return {
     schemaVersion: SCHEMA_VERSION,
-    folders: [...actuelles.folders, ...dossiers],
+    folders: [
+      ...actuelles.folders,
+      ...dossiers.map((dossier) => ({
+        ...dossier,
+        parentId: dossier.parentId === null ? null : ref(dossier.parentId, correspondances),
+        notebookId: dossier.notebookId === null ? null : ref(dossier.notebookId, correspondances),
+      })),
+    ],
     tags: [...actuelles.tags, ...tags],
-    notebooks: [...actuelles.notebooks, ...carnets],
-    prompts: [...actuelles.prompts, ...prompts],
+    notebooks: [
+      ...actuelles.notebooks,
+      ...carnets.map((carnet) => ({
+        ...carnet,
+        folderId: carnet.folderId === null ? null : ref(carnet.folderId, correspondances),
+        tagIds: carnet.tagIds.map((id) => ref(id, correspondances)),
+      })),
+    ],
+    prompts: [
+      ...actuelles.prompts,
+      ...prompts.map((prompt) => ({
+        ...prompt,
+        tagIds: prompt.tagIds.map((id) => ref(id, correspondances)),
+      })),
+    ],
     settings: actuelles.settings,
     seeded: true,
   };

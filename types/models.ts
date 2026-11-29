@@ -7,6 +7,10 @@ export interface Folder {
   name: string;
   parentId: Id | null;
   createdAt: number;
+  /** Clé du compte Google ; `'default'` pour un dossier créé hors multi-compte. */
+  accountKey: string;
+  /** Carnet propriétaire du dossier de sources ; `null` pour un dossier de bibliothèque historique. */
+  notebookId: Id | null;
 }
 
 export type TagColor = '#8B5CF6' | '#7C3AED' | '#6D28D9' | '#A78BFA' | '#C084FC' | '#22C55E' | '#F59E0B' | '#EF4444';
@@ -174,6 +178,8 @@ export interface SourceCache {
   contentHash: string | null;
   /** Le plein texte n'est pas activé : VfAZjd est documenté mais non branché. */
   texte: SourceTexteStatut;
+  /** Dossier local du carnet auquel la source est rattachée, `null` sinon. */
+  folderId: string | null;
   updatedAt: number;
 }
 

@@ -4,6 +4,12 @@ import {
   enfileUrls,
   exporterJournal,
 } from '~/lib/importer';
+import { COMPTE_LOCAL } from '~/lib/defaults';
+import {
+  deplacerSourcesVersDossier,
+  purgerCacheCarnet,
+  renommerSources,
+} from '~/lib/db';
 import { injecterPromptDansOnglet } from '~/lib/inject';
 import { extraireLiensFlux } from '~/lib/feeds';
 import { t } from '~/lib/i18n';
@@ -76,6 +82,33 @@ async function traiter(message: BackgroundRequest): Promise<BusResult<unknown>> 
 
     case 'PURGE_SOURCE_CACHE':
       return purgerCacheDepuisBus(message.accountKey);
+
+    case 'PURGE_NOTEBOOK_CACHE':
+      return ok({
+        removed: await purgerCacheCarnet(
+          message.accountKey ?? COMPTE_LOCAL,
+          message.notebookId,
+        ),
+      });
+
+    case 'MOVE_SOURCES_TO_FOLDER':
+      return ok({
+        moved: await deplacerSourcesVersDossier(
+          message.accountKey ?? COMPTE_LOCAL,
+          message.notebookId,
+          message.sourceIds,
+          message.folderId,
+        ),
+      });
+
+    case 'RENAME_CACHED_SOURCES':
+      return ok({
+        renamed: await renommerSources(
+          message.accountKey ?? COMPTE_LOCAL,
+          message.notebookId,
+          message.updates,
+        ),
+      });
 
     case 'SEARCH_GLOBAL':
       return rechercherGlobalement(message.requete, message.filtres, message.accountKey);
