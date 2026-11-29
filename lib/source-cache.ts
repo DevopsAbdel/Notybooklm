@@ -11,7 +11,9 @@ import { COMPTE_LOCAL } from './defaults';
 import {
   empreinteSource,
   enregistrerSources,
+  lireSnippetsCompte,
   lireSources,
+  lireSourcesCompte,
   purgerCache,
   purgerCompte,
 } from './db';
@@ -23,7 +25,7 @@ import { estUrlNotebook, normaliserUrl } from './urls';
 
 import { fail, ok } from '~/types/messages';
 import type { BusResult } from '~/types/messages';
-import type { SourceCache } from '~/types/models';
+import type { SnippetCache, SourceCache } from '~/types/models';
 
 /** Extrait l'identifiant d'un carnet depuis une URL NotebookLM validée. */
 export function identifiantNotebookDepuisUrl(url: string): string | null {
@@ -77,6 +79,30 @@ export async function lireSourcesCache(
   if (!notebookId) return fail('NO_NOTEBOOK_TAB', t.errors.noNotebookTab);
   try {
     return ok(await lireSources(accountKey, notebookId));
+  } catch (erreur) {
+    return erreurBus(erreur);
+  }
+}
+
+/**
+ * Lit en une seule passe le cache nécessaire à un export multi-carnets.
+ * Le cloisonnement par `accountKey` est conservé : aucun carnet d'un autre
+ * compte ne peut remonter dans l'export.
+ */
+export async function lireCacheExport(
+  notebookIds: readonly string[],
+  accountKey: string = COMPTE_LOCAL,
+): Promise<BusResult<{ sources: SourceCache[]; extraits: SnippetCache[] }>> {
+  try {
+    const retenus = new Set(notebookIds);
+    const [sources, extraits] = await Promise.all([
+      lireSourcesCompte(accountKey),
+      lireSnippetsCompte(accountKey),
+    ]);
+    return ok({
+      sources: sources.filter((source) => retenus.has(source.notebookId)),
+      extraits: extraits.filter((extrait) => retenus.has(extrait.notebookId)),
+    });
   } catch (erreur) {
     return erreurBus(erreur);
   }

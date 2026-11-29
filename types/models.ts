@@ -250,3 +250,51 @@ export interface DiscoveredLink {
   domain: string;
   origin: 'sitemap' | 'feed' | 'page';
 }
+
+/**
+ * Sélection d'un export de sources. Les carnets, sources, dossiers et extraits
+ * sont déjà filtrés par l'interface : les fonctions d'export restent pures et
+ * ne touchent ni au stockage ni au réseau.
+ */
+export interface SourceExportOptions {
+  accountKey: string;
+  carnets: ReadonlyArray<{
+    id: string;
+    title: string;
+    url: string;
+    notes: string;
+    notebookId: string | null;
+  }>;
+  sources: ReadonlyArray<SourceCache>;
+  folders: ReadonlyArray<Folder>;
+  /** Extraits de texte disponibles, indexés par `sourceId`. */
+  extraits: Readonly<Record<string, string>>;
+}
+
+/** Source citée dans une réponse du chat. */
+export interface Citation {
+  titre: string;
+  url: string | null;
+}
+
+/**
+ * Tour de conversation extrait du DOM ou du RPC. `reponseHtml` reste une
+ * donnée brute : le sérialiseur la convertit en Markdown, aucun composant ne
+ * l'injecte directement.
+ */
+export interface ChatTour {
+  id: string;
+  question: string;
+  reponseHtml: string;
+  citations: Citation[];
+}
+
+/** Diff ligne par ligne entre deux sources, consommé par un rendu JSX pur. */
+export interface DiffResultat {
+  referenceId: string;
+  comparaisonId: string;
+  segments: ReadonlyArray<{
+    type: 'egal' | 'ajoute' | 'retire';
+    texte: string;
+  }>;
+}

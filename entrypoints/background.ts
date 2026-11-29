@@ -22,6 +22,7 @@ import { extraireLiensPage } from '~/lib/page-links';
 import { rechercherGlobalement } from '~/lib/search';
 import {
   alimenterCacheSources,
+  lireCacheExport,
   lireSourcesCache,
   purgerCacheDepuisBus,
 } from '~/lib/source-cache';
@@ -79,6 +80,9 @@ async function traiter(message: BackgroundRequest): Promise<BusResult<unknown>> 
 
     case 'LIST_CACHED_SOURCES':
       return lireSourcesCache(message.notebookUrl, message.accountKey);
+
+    case 'LIST_EXPORT_CACHE':
+      return lireCacheExport(message.notebookIds, message.accountKey ?? COMPTE_LOCAL);
 
     case 'PURGE_SOURCE_CACHE':
       return purgerCacheDepuisBus(message.accountKey);

@@ -12,6 +12,7 @@ import type {
   ListeCarnetsResultat,
   PlaylistExtraction,
   ResultatRecherche,
+  SnippetCache,
   SourceCache,
   SourceRef,
   TabInfo,
@@ -54,6 +55,7 @@ export type BackgroundRequest =
   | { type: 'LIST_NOTEBOOK_SOURCES'; notebookUrl: string }
   | { type: 'CACHE_SOURCES'; notebookUrl: string; accountKey?: string }
   | { type: 'LIST_CACHED_SOURCES'; notebookUrl: string; accountKey?: string }
+  | { type: 'LIST_EXPORT_CACHE'; notebookIds: string[]; accountKey?: string }
   | { type: 'PURGE_SOURCE_CACHE'; accountKey?: string }
   | { type: 'PURGE_NOTEBOOK_CACHE'; notebookId: string; accountKey?: string }
   | {
@@ -104,6 +106,7 @@ export interface BackgroundResponseMap {
   LIST_NOTEBOOK_SOURCES: SourceRef[];
   CACHE_SOURCES: { cached: number };
   LIST_CACHED_SOURCES: SourceCache[];
+  LIST_EXPORT_CACHE: { sources: SourceCache[]; extraits: SnippetCache[] };
   PURGE_SOURCE_CACHE: { removed: number };
   PURGE_NOTEBOOK_CACHE: { removed: number };
   MOVE_SOURCES_TO_FOLDER: { moved: number };
