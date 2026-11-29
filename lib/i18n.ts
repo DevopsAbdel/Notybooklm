@@ -340,6 +340,7 @@ export const fr = {
       notesTitle: 'Notes du carnet',
       emptyNotes: 'Aucune note pour ce carnet.',
       noExcerpt: 'Le texte intégral n’est pas encore disponible localement.',
+      untitled: 'Sans titre',
     },
   },
   prompts: {
@@ -437,6 +438,7 @@ export const fr = {
     tagNotFound: 'Tag cible introuvable.',
     exportInvalidJson: 'Fichier d’export de sources invalide.',
     exportEmpty: 'Aucune donnée à exporter.',
+    exportInvalidPath: 'Chemin de fichier d’export invalide.',
   },
   content: {
     openPanel: 'Ouvrir NotebookLM Violet',
