@@ -11,6 +11,7 @@ import { notify } from '~/lib/toast';
 import { useAppStore } from '~/lib/store';
 import { sendToBackground } from '~/types/messages';
 
+import GlobalSearch from './GlobalSearch';
 import NotebooksTab from './tabs/NotebooksTab';
 
 type Section = 'home' | 'notebooks' | 'podcast' | 'prompts';
@@ -85,6 +86,8 @@ export default function App() {
           </button>
         </div>
       </header>
+
+      <GlobalSearch />
 
       <nav aria-label={t.app.name} className="border-b border-bordure px-6 py-2">
         <div role="tablist" className="flex gap-2">

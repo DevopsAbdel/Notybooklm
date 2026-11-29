@@ -7,9 +7,11 @@ import { t } from '~/lib/i18n';
 import type {
   AppData,
   DiscoveredLink,
+  FiltresRecherche,
   ImportQueue,
   ListeCarnetsResultat,
   PlaylistExtraction,
+  ResultatRecherche,
   SourceCache,
   SourceRef,
   TabInfo,
@@ -53,6 +55,12 @@ export type BackgroundRequest =
   | { type: 'CACHE_SOURCES'; notebookUrl: string; accountKey?: string }
   | { type: 'LIST_CACHED_SOURCES'; notebookUrl: string; accountKey?: string }
   | { type: 'PURGE_SOURCE_CACHE'; accountKey?: string }
+  | {
+      type: 'SEARCH_GLOBAL';
+      requete: string;
+      filtres?: FiltresRecherche;
+      accountKey?: string;
+    }
   | { type: 'FETCH_LINK_FEED'; url: string }
   | { type: 'EXTRACT_PAGE_LINKS' }
   | { type: 'QUEUE_PAUSE' }
@@ -83,6 +91,7 @@ export interface BackgroundResponseMap {
   CACHE_SOURCES: { cached: number };
   LIST_CACHED_SOURCES: SourceCache[];
   PURGE_SOURCE_CACHE: { removed: number };
+  SEARCH_GLOBAL: ResultatRecherche[];
   FETCH_LINK_FEED: DiscoveredLink[];
   EXTRACT_PAGE_LINKS: DiscoveredLink[];
   QUEUE_PAUSE: ImportQueue;

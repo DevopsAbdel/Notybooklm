@@ -187,6 +187,38 @@ export interface SnippetCache {
   createdAt: number;
 }
 
+/** Contrats partagés de la recherche globale du Dashboard. */
+export type CategorieRecherche = 'carnet' | 'source' | 'tag' | 'dossier';
+export type FiltreCategorie = 'tout' | CategorieRecherche;
+export type ChampCorrespondance = 'titre' | 'tags' | 'url' | 'texte';
+
+export interface FiltresRecherche {
+  categorie: FiltreCategorie;
+  kinds: SourceKind[];
+}
+
+export interface CorrespondanceRecherche {
+  champ: ChampCorrespondance;
+  /** Indices [début, fin[ dans le champ affiché (fin exclusive). */
+  indices: ReadonlyArray<readonly [number, number]>;
+  /** Vrai lorsque le terme normalisé apparaît littéralement dans le champ. */
+  exact: boolean;
+}
+
+export interface ResultatRecherche {
+  categorie: CategorieRecherche;
+  id: string;
+  titre: string;
+  contexte: string;
+  url: string | null;
+  kind: SourceKind | null;
+  /** Score interne, le plus bas étant le meilleur. */
+  score: number;
+  correspondances: CorrespondanceRecherche[];
+  /** Identifiant DOM de la carte ou de la section à atteindre. */
+  cible: string;
+}
+
 /** Origine des données lues dans la session NotebookLM. */
 export type ModeLecture = 'rpc' | 'dom';
 

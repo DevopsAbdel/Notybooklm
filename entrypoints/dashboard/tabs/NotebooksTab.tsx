@@ -32,6 +32,7 @@ function CarteCarnet({ carnet, compact }: { carnet: Notebook; compact: boolean }
 
   return (
     <li
+      id={`carte-carnet-${carnet.id}`}
       className={`rounded-lg border border-bordure bg-fond p-3 ${
         compact ? 'sm:col-span-1' : ''
       }`}

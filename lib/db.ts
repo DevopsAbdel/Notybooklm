@@ -172,6 +172,24 @@ export async function lireSources(
   return base.sources.where('[accountKey+notebookId]').equals([accountKey, notebookId]).toArray();
 }
 
+/** Lit toutes les sources d'un compte, tous carnets confondus. */
+export async function lireSourcesCompte(
+  accountKey: string,
+  base: BaseCache = instance,
+): Promise<SourceCache[]> {
+  if (!compteSchema.safeParse(accountKey).success) throw erreurDonnees();
+  return base.sources.where('accountKey').equals(accountKey).toArray();
+}
+
+/** Lit tous les extraits de texte d'un compte, pour l'index de recherche. */
+export async function lireSnippetsCompte(
+  accountKey: string,
+  base: BaseCache = instance,
+): Promise<SnippetCache[]> {
+  if (!compteSchema.safeParse(accountKey).success) throw erreurDonnees();
+  return base.snippets.where('accountKey').equals(accountKey).toArray();
+}
+
 /** Supprime une source du cache, sans toucher aux autres comptes. */
 export async function supprimerSource(
   accountKey: string,

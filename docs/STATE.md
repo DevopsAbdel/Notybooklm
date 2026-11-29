@@ -181,3 +181,35 @@ npm run build       ✅ WXT 0.21.5, permission unlimitedStorage dans le manifest
 ### Prochaine étape
 
 Lot B : recherche globale `Fuse.js` sur carnets, tags, sources, URLs et snippets, avec filtres par type et par sous-type de source, et mise en évidence des correspondances dans leur contexte. Feu vert requis avant tout code.
+
+## Phase 2 — tranche 3, Lot B (29/11/2026)
+
+### Livrée
+
+| Bloc | Résultat | Fichiers |
+| :--- | :--- | :--- |
+| Moteur | Index Fuse.js 7.5 en mémoire construit dans le Service Worker à partir de `chrome.storage.local` (carnets, notes, tags, dossiers) et du cache Dexie (sources, URLs, extraits). Normalisation accents/casse, tolérance aux fautes, score pondéré `titre > tag > URL > texte`, correspondances et découpage de contexte avec indices décalés. Cloisonnement strict par `accountKey` sur les cinq catégories. | `lib/search.ts`, `lib/db.ts`, `types/models.ts` |
+| Bus | Message `SEARCH_GLOBAL` (requête, filtres, `accountKey` optionnel) routé vers `rechercherGlobalement()` ; aucune lecture réseau, aucun accès direct aux sources depuis l'UI. | `types/messages.ts`, `entrypoints/background.ts` |
+| Dashboard | Champ de recherche avec debounce 180 ms, raccourcis `/` et `Ctrl+K`, `Échap` pour vider. Filtres `Tout / Carnets / Sources / Tags / Dossiers` et sous-filtres `URL / PDF / Vidéo / Fichier / Autre` selon `kind`. Navigation `↑/↓` + `Entrée` vers la cible. Surlignage JSX pur via `<mark>` (aucun `dangerouslySetInnerHTML`). | `entrypoints/dashboard/GlobalSearch.tsx`, `entrypoints/dashboard/App.tsx`, `entrypoints/dashboard/tabs/NotebooksTab.tsx` |
+| i18n | Libellés, placeholder, états vides, compteur et `aria-label` centralisés dans `lib/i18n.ts` ; thème violet sombre et classes Tailwind existantes. | `lib/i18n.ts` |
+| Dépendance | `fuse.js@^7.5.0` ajouté aux dépendances. | `package.json`, `package-lock.json` |
+| Tests | 8 nouveaux tests anonymisés : normalisation, découpage/surlignage, scoring pondéré, fautes et accents, filtres catégorie et `kind`, isolation par compte sur toutes les catégories, contexte des extraits. | `tests/search.test.ts` |
+
+### Validations exécutées
+
+```text
+npm test            ✅ 13 fichiers, 87 tests (données 100 % anonymisées)
+npm run typecheck   ✅ 0 erreur
+npm run lint        ✅ 0 erreur
+npm run build       ✅ WXT 0.21.5
+```
+
+### Risques résiduels (après Lot B)
+
+- Le texte intégral des sources reste non activé : la recherche porte sur les métadonnées, les notes locales et les extraits déjà présents dans le cache. Le branchement de `VfAZjd` reste conditionné à un mapper strict validé.
+- Les cartes `tag`, `dossier` et `source` n'ont pas encore d'identifiant DOM dédié : la navigation clavier retombe sur l'entrée de résultat elle-même. Le Lot C ajoutera ces ancres lorsqu'il créera les dossiers et les vues associées.
+- Les dossiers, le renommage groupé et la lecture seule stricte sur `Partagés avec moi` restent au Lot C.
+
+### Prochaine étape
+
+Lot C : 50 dossiers par carnet, glisser-déposer, déplacement groupé de sources, renommage groupé (Remplacer / Préfixe-Suffixe / Personnalisé) et lecture seule stricte sur `Partagés avec moi`. Feu vert requis avant tout code.

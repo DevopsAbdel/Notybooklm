@@ -13,6 +13,7 @@ import {
   synchroniserCarnetsReels,
 } from '~/lib/notebooks';
 import { extraireLiensPage } from '~/lib/page-links';
+import { rechercherGlobalement } from '~/lib/search';
 import {
   alimenterCacheSources,
   lireSourcesCache,
@@ -75,6 +76,9 @@ async function traiter(message: BackgroundRequest): Promise<BusResult<unknown>> 
 
     case 'PURGE_SOURCE_CACHE':
       return purgerCacheDepuisBus(message.accountKey);
+
+    case 'SEARCH_GLOBAL':
+      return rechercherGlobalement(message.requete, message.filtres, message.accountKey);
 
     case 'FETCH_LINK_FEED':
       return extraireLiensFlux(message.url);
