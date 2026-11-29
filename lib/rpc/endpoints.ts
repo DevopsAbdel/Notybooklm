@@ -6,7 +6,8 @@ import type { RealNotebook, SourceRef } from '~/types/models';
 
 import type { SessionTokens } from './auth';
 import { appelerRpc } from './client';
-import { mapperCarnetsRpc, mapperSourcesRpc } from './mappers';
+import type { TexteSourceRpc } from './mappers';
+import { mapperCarnetsRpc, mapperSourcesRpc, mapperTexteSourceRpc } from './mappers';
 import { RPCIDS } from './rpcids';
 
 /**
@@ -35,6 +36,14 @@ const PAYLOAD_CARNETS: unknown[] = [
 /** Charge utile exacte capturée pour `rLM1Ne` sur la session live. */
 function payloadSources(notebookId: string): unknown[] {
   return [...PAYLOAD_CARNETS, null, notebookId, 20];
+}
+
+/** Charge utile exacte capturée pour `VfAZjd` sur la session live (2026-11-29). */
+function payloadTexteSource(sourceId: string): unknown[] {
+  return [
+    sourceId,
+    [2, null, [1], [1, null, null, null, null, null, null, null, null, null, [1, 3]]],
+  ];
 }
 
 /** Le domaine RPC est celui de la session connectée, jamais une valeur codée en dur. */
@@ -72,5 +81,29 @@ export async function listerSourcesViaRpc(
     payload: payloadSources(notebookId),
     sourcePath: `/notebook/${encodeURIComponent(notebookId)}`,
     mapper: (valeur) => mapperSourcesRpc(valeur, notebookId, domaine),
+  });
+}
+
+/**
+ * Lit le texte d'une source via `VfAZjd`. Le rpcid n'est activé que depuis la
+ * validation du mapper strict sur une capture réelle du 2026-11-29 ; aucun
+ * texte n'est encore persisté automatiquement par cette fonction.
+ */
+export async function lireTexteSourceViaRpc(
+  tokens: SessionTokens,
+  sourceId: string,
+  notebookId: string,
+  domaine: string,
+): Promise<BusResult<TexteSourceRpc>> {
+  const rpcid = RPCIDS.sourceText;
+  if (!rpcid) return fail('RPC_NOT_CONFIGURED', t.errors.rpcNotConfigured);
+  if (!sourceId || !notebookId) return fail('RPC_INVALID_RESPONSE', t.errors.rpcInvalidResponse);
+  return appelerRpc({
+    baseUrl: baseRpc(domaine),
+    tokens,
+    rpcid,
+    payload: payloadTexteSource(sourceId),
+    sourcePath: `/notebook/${encodeURIComponent(notebookId)}`,
+    mapper: mapperTexteSourceRpc,
   });
 }

@@ -13,6 +13,8 @@
 export interface CatalogueRpcIds {
   listNotebooks: string | null;
   listSources: string | null;
+  /** Texte intégral d'une source, validé par `mapperTexteSourceRpc`. */
+  sourceText: string | null;
 }
 
 export interface RpcidObserve {
@@ -29,6 +31,8 @@ export const RPCIDS: CatalogueRpcIds = {
   listNotebooks: 'rBs0R',
   // Capturé sur notebook.google.com : détail d'un carnet et de ses sources.
   listSources: 'rLM1Ne',
+  // Capturé et validé le 2026-11-29 : texte d'une source (voir mapper Zod strict).
+  sourceText: 'VfAZjd',
 };
 
 export const RPCIDS_OBSERVES: readonly RpcidObserve[] = [
@@ -42,7 +46,7 @@ export const RPCIDS_OBSERVES: readonly RpcidObserve[] = [
     id: 'VfAZjd',
     capture: '2026-11-29',
     observation:
-      'Contenu texte d’une source : la réponse contient un extrait de texte par source et l’identifiant de la source. Réservé au contenu texte des sources (Phase 2) ; documenté et non activé tant que le mapper strict dédié n’est pas validé.',
+      'Capturé de nouveau le 2026-11-29 : réponse = [[texte], [[référence, extrait], …], null, null, null, [[référence, occurrences], …]] + identifiant de source UUID. Mapper Zod 4 strict validé sur la capture réelle (texte 797 caractères, markdown conservé) ; activé comme RPCIDS.sourceText.',
   },
   {
     id: 'ub2Bae',
@@ -60,7 +64,7 @@ export const RPCIDS_OBSERVES: readonly RpcidObserve[] = [
     id: 'hPTbtc',
     capture: '2026-11-29',
     observation:
-      'Réponse = un identifiant de conversation et deux horodatages ; aucun titre ni URL de source, aucun contenu texte. Confirmé comme GET_LAST_CONVERSATION_ID, distinct de VfAZjd. Réservé à l’export du chat en Phase 3. Non activé comme source.',
+      'Revalidé le 2026-11-29 en FR et EN : réponse = un identifiant de conversation et deux horodatages ; aucun titre ni URL de source, aucun contenu texte. Confirmé comme localisateur de conversation (GET_LAST_CONVERSATION_ID), distinct de VfAZjd. Aucun rpcid de messages n’est activé : l’export du chat reste DOM-only via P3-5.',
   },
   {
     id: 'hT54vc',
@@ -88,5 +92,11 @@ export const RPCIDS_OBSERVES: readonly RpcidObserve[] = [
     id: 'ZwVcOc',
     capture: '2026-11-29',
     observation: 'Appel réseau observé au chargement (paramètres utilisateur). Non activé.',
+  },
+  {
+    id: 'khqZz',
+    capture: '2026-11-29',
+    observation:
+      'Observé sur une page de carnet contenant un tour de chat. La réponse est une structure imbriquée avec un texte long et des métadonnées de conversation, sans titre ni URL de source. Candidat au contenu des messages, non activé : l’export du chat reste DOM-only via P3-5.',
   },
 ];

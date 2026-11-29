@@ -7,9 +7,9 @@
  * et extraits de texte) vivent ici, cloisonnées par `accountKey`.
  *
  * `hPTbtc` est confirmé comme identifiant de conversation, pas comme contenu.
- * Le texte intégral est porté par `VfAZjd` (documenté mais non activé) : tant
- * que son mapper strict n'est pas validé, les sources sont enregistrées avec
- * `texte: 'non-disponible'`.
+ * Le texte intégral est porté par `VfAZjd`, dont le mapper strict a été validé
+ * le 2026-11-29. Tant que le câblage complet n'est pas livré, les sources
+ * restent enregistrées avec `texte: 'non-disponible'`.
  */
 import Dexie, { type Table } from 'dexie';
 import { z } from 'zod';
@@ -308,8 +308,8 @@ export async function purgerCacheCarnet(
 }
 
 /**
- * Hook du futur mapper `VfAZjd` : associe un texte à une source déjà en cache.
- * Non appelé par le bus tant que le mapping RPC n'est pas validé.
+ * Hook du mapper `VfAZjd` désormais validé : associe un texte à une source déjà
+ * en cache. Non appelé par le bus tant que le câblage complet n'est pas livré.
  */
 export async function enregistrerTexteSource(
   accountKey: string,

@@ -185,3 +185,58 @@ export function mapperSourcesRpc(
 
   return resultat;
 }
+
+/** Réponse validée de `VfAZjd` : texte d'une source et ses références. */
+export interface TexteSourceRpc {
+  sourceId: string;
+  texte: string;
+  extraits: ReadonlyArray<{ reference: string; extrait: string }>;
+  occurrences: ReadonlyArray<{ reference: string; nombre: number }>;
+}
+
+const uuidSourceSchema = z
+  .string()
+  .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, 'identifiant de source UUID attendu');
+
+const extraitSchema = z.tuple([z.string().min(1), z.string()]);
+const occurrenceSchema = z.tuple([z.string().min(1), z.number().int().nonnegative()]);
+
+/**
+ * Charge de `VfAZjd` capturée le 2026-11-29 :
+ * `[[texte], [[référence, extrait], …], null, null, null, [[référence, occurrences], …]]`
+ * suivie de l'identifiant UUID de la source. Toute autre forme est rejetée.
+ */
+const blocTexteSourceSchema = z
+  .tuple([
+    z.array(z.string()).min(1),
+    z.array(z.array(extraitSchema)),
+    z.null(),
+    z.null(),
+    z.null(),
+    z.array(z.array(occurrenceSchema)),
+  ])
+  .rest(z.unknown());
+
+const chargeTexteSourceSchema = z.tuple([blocTexteSourceSchema, uuidSourceSchema]);
+
+/**
+ * Mappe le texte intégral d'une source renvoyé par `VfAZjd`.
+ * `null` si l'enveloppe ou la charge diffère de la capture validée : le texte
+ * n'est alors jamais remonté à l'interface.
+ */
+export function mapperTexteSourceRpc(valeur: unknown): TexteSourceRpc | null {
+  const charge = chargeEnveloppe(valeur);
+  const analyse = chargeTexteSourceSchema.safeParse(charge);
+  if (!analyse.success) return null;
+
+  const [bloc, sourceId] = analyse.data;
+  const texte = bloc[0][0] ?? '';
+  if (!texte.trim()) return null;
+
+  return {
+    sourceId,
+    texte,
+    extraits: bloc[1].flat().map(([reference, extrait]) => ({ reference, extrait })),
+    occurrences: bloc[5].flat().map(([reference, nombre]) => ({ reference, nombre })),
+  };
+}

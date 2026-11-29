@@ -176,7 +176,7 @@ export interface SourceCache {
   kind: SourceKind;
   /** Empreinte stable de l'URL ou du texte, `null` tant qu'elle n'est pas calculée. */
   contentHash: string | null;
-  /** Le plein texte n'est pas activé : VfAZjd est documenté mais non branché. */
+  /** Mapper `VfAZjd` validé le 2026-11-29 ; la persistance n'est pas encore câblée. */
   texte: SourceTexteStatut;
   /** Dossier local du carnet auquel la source est rattachée, `null` sinon. */
   folderId: string | null;

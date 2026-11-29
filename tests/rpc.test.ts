@@ -2,12 +2,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import fixtureRlm1Ne from './fixtures/rpc/rLM1Ne.json';
 import fixtureRbs0R from './fixtures/rpc/rBs0R.json';
+import fixtureVfazjd from './fixtures/rpc/VfAZjd.json';
 
 import { extraireJetons, sessionValide } from '~/lib/rpc/auth';
 import { appelerRpc } from '~/lib/rpc/client';
 import { decoderReponse, encoderRequete } from '~/lib/rpc/codec';
-import { baseRpc, listerCarnetsViaRpc, listerSourcesViaRpc } from '~/lib/rpc/endpoints';
-import { mapperCarnetsRpc, mapperSourcesRpc } from '~/lib/rpc/mappers';
+import {
+  baseRpc,
+  lireTexteSourceViaRpc,
+  listerCarnetsViaRpc,
+  listerSourcesViaRpc,
+} from '~/lib/rpc/endpoints';
+import { mapperCarnetsRpc, mapperSourcesRpc, mapperTexteSourceRpc } from '~/lib/rpc/mappers';
 import { RPCIDS, RPCIDS_OBSERVES } from '~/lib/rpc/rpcids';
 
 afterEach(() => {
@@ -15,8 +21,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function fixture(nom: 'rBs0R' | 'rLM1Ne'): unknown {
-  return nom === 'rBs0R' ? fixtureRbs0R : fixtureRlm1Ne;
+function fixture(nom: 'rBs0R' | 'rLM1Ne' | 'VfAZjd'): unknown {
+  if (nom === 'rBs0R') return fixtureRbs0R;
+  if (nom === 'rLM1Ne') return fixtureRlm1Ne;
+  return fixtureVfazjd;
 }
 
 const jetons = {
@@ -75,10 +83,12 @@ describe('lib/rpc — registre', () => {
   it('active les rpcid vérifiés et consigne les observations sans activer les autres', () => {
     expect(RPCIDS.listNotebooks).toBe('rBs0R');
     expect(RPCIDS.listSources).toBe('rLM1Ne');
+    expect(RPCIDS.sourceText).toBe('VfAZjd');
     const observés = RPCIDS_OBSERVES.map((entree) => entree.id);
     expect(observés).toContain('rLM1Ne');
     expect(observés).toContain('VfAZjd');
     expect(observés).toContain('hPTbtc');
+    expect(observés).toContain('khqZz');
     expect(observés).toContain('ub2Bae');
     expect(observés).toContain('izAoDd');
     expect(observés).not.toContain('rBs0R');
@@ -165,6 +175,33 @@ describe('lib/rpc — mappers stricts', () => {
     expect(sources?.[1]?.kind).toBe('pdf');
     expect(mapperSourcesRpc({ id: 'x' }, 'abc')).toBeNull();
   });
+
+  it('mappe VfAZjd avec le texte, les extraits et les occurrences sans donnée réelle', () => {
+    const texte = mapperTexteSourceRpc(fixture('VfAZjd'));
+
+    expect(texte).toMatchObject({
+      sourceId: '99999999-9999-4999-8999-999999999999',
+      texte: 'Texte **anonymisé** de démonstration pour le mapper.',
+    });
+    expect(texte?.extraits).toEqual([
+      { reference: 'ref-1', extrait: 'Extrait anonymisé un.' },
+      { reference: 'ref-2', extrait: 'Extrait anonymisé deux.' },
+    ]);
+    expect(texte?.occurrences).toEqual([
+      { reference: 'ref-1', nombre: 2 },
+      { reference: 'ref-2', nombre: 1 },
+    ]);
+  });
+
+  it('rejette une réponse VfAZjd dont la charge diffère de la capture validée', () => {
+    const invalide = JSON.parse(JSON.stringify(fixture('VfAZjd'))) as unknown[];
+    const premier = invalide[0];
+    if (Array.isArray(premier) && typeof premier[2] === 'string') {
+      premier[2] = '["texte sans structure validée"]';
+    }
+    expect(mapperTexteSourceRpc(invalide)).toBeNull();
+    expect(mapperTexteSourceRpc({ id: 'x' })).toBeNull();
+  });
 });
 
 describe('lib/rpc — client et endpoints', () => {
@@ -235,6 +272,39 @@ describe('lib/rpc — client et endpoints', () => {
     expect(baseRpc('notebook.google.com')).toBe(
       'https://notebook.google.com/_/LabsTailwindUi/data/batchexecute',
     );
+  });
+
+  it('appelle VfAZjd avec l’identifiant de source capturé', async () => {
+    const appels: Array<{ url: string; corps: URLSearchParams }> = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, options: RequestInit) => {
+      appels.push({ url, corps: new URLSearchParams(String(options.body)) });
+      return { ok: true, status: 200, text: async () => JSON.stringify(fixture('VfAZjd')) };
+    }));
+
+    const resultat = await lireTexteSourceViaRpc(
+      jetons,
+      '99999999-9999-4999-8999-999999999999',
+      'carnet-1',
+      'notebook.google.com',
+    );
+    expect(resultat.ok).toBe(true);
+    if (!resultat.ok) return;
+    expect(resultat.data.sourceId).toBe('99999999-9999-4999-8999-999999999999');
+    expect(appels[0]?.url).toContain('source-path=%2Fnotebook%2Fcarnet-1');
+    const requete: unknown = JSON.parse(appels[0]?.corps.get('f.req') ?? '[]');
+    expect(requete).toEqual([
+      [
+        [
+          'VfAZjd',
+          JSON.stringify([
+            '99999999-9999-4999-8999-999999999999',
+            [2, null, [1], [1, null, null, null, null, null, null, null, null, null, [1, 3]]],
+          ]),
+          null,
+          'generic',
+        ],
+      ],
+    ]);
   });
 
   it('laisse le repli DOM prendre le relais quand le RPC échoue', async () => {
