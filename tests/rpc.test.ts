@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import fixtureRlm1Ne from './fixtures/rpc/rLM1Ne.json';
-import fixtureUb2Bae from './fixtures/rpc/ub2Bae.json';
+import fixtureRbs0R from './fixtures/rpc/rBs0R.json';
 
 import { extraireJetons, sessionValide } from '~/lib/rpc/auth';
 import { appelerRpc } from '~/lib/rpc/client';
@@ -15,8 +15,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function fixture(nom: 'ub2Bae' | 'rLM1Ne'): unknown {
-  return nom === 'ub2Bae' ? fixtureUb2Bae : fixtureRlm1Ne;
+function fixture(nom: 'rBs0R' | 'rLM1Ne'): unknown {
+  return nom === 'rBs0R' ? fixtureRbs0R : fixtureRlm1Ne;
 }
 
 const jetons = {
@@ -72,38 +72,79 @@ describe('lib/rpc — session', () => {
 });
 
 describe('lib/rpc — registre', () => {
-  it('n’active que des rpcid capturés et consigne les autres sans les activer', () => {
-    expect(RPCIDS.listNotebooks).toBe('ub2Bae');
+  it('n’active que les rpcid personnels capturés et consigne les autres sans les activer', () => {
+    expect(RPCIDS.listNotebooks).toBe('rBs0R');
     expect(RPCIDS.listSources).toBe('rLM1Ne');
     const observés = RPCIDS_OBSERVES.map((entree) => entree.id);
     expect(observés).toContain('hPTbtc');
-    expect(observés).not.toContain('ub2Bae');
+    expect(observés).toContain('ub2Bae');
+    expect(observés).toContain('izAoDd');
+    expect(observés).not.toContain('rBs0R');
+    expect(observés).not.toContain('rLM1Ne');
     expect(RPCIDS_OBSERVES.every((entree) => entree.capture === '2026-11-29')).toBe(true);
   });
 });
 
 describe('lib/rpc — mappers stricts', () => {
-  it('mappe ub2Bae avec titre, identifiant, rôle et domaine de la session', () => {
-    const carnets = mapperCarnetsRpc(fixture('ub2Bae'), 'authuser-0', 'notebook.google.com');
+  it('mappe rBs0R avec le titre réel, le rôle effectif et le domaine de la session', () => {
+    const carnets = mapperCarnetsRpc(fixture('rBs0R'), 'authuser-0', 'notebook.google.com');
 
     expect(carnets).toEqual([
       {
         id: '11111111-1111-4111-8111-111111111111',
-        title: 'Carnet de démonstration A',
+        title: 'Carnet personnel de démonstration',
         url: 'https://notebook.google.com/notebook/11111111-1111-4111-8111-111111111111',
         role: 'owner',
         accountKey: 'authuser-0',
       },
       {
         id: '22222222-2222-4222-8222-222222222222',
-        title: 'Carnet de démonstration B',
+        title: 'Carnet partagé de démonstration',
         url: 'https://notebook.google.com/notebook/22222222-2222-4222-8222-222222222222',
+        role: 'editor',
+        accountKey: 'authuser-0',
+      },
+      {
+        id: '33333333-3333-4333-8333-333333333333',
+        title: 'Carnet en lecture seule de démonstration',
+        url: 'https://notebook.google.com/notebook/33333333-3333-4333-8333-333333333333',
         role: 'viewer',
         accountKey: 'authuser-0',
       },
     ]);
     expect(mapperCarnetsRpc([['id', 'titre']])).toBeNull();
-    expect(mapperCarnetsRpc(fixture('ub2Bae'), 'default', 'exemple.test')).toBeNull();
+    expect(mapperCarnetsRpc(fixture('rBs0R'), 'default', 'exemple.test')).toBeNull();
+  });
+
+  it('ne transforme jamais un identifiant en titre et replie seulement un titre vide', () => {
+    const ligne = (
+      titre: string,
+    ): unknown[] => [
+      'notebooks/44444444-4444-4444-8444-444444444444',
+      titre,
+      '📄',
+      [1, 0],
+      [2, 0],
+      [false, false, false, false],
+      false,
+      null,
+      null,
+      null,
+      [1],
+    ];
+    const enveloppe = (lignes: unknown[][]): unknown => [
+      ['wrb.fr', 'rBs0R', JSON.stringify([lignes]), null, null, null, 'generic'],
+      ['di', 1],
+      ['af.httprm', 1, 'reponse-fictive', 1],
+    ];
+
+    expect(mapperCarnetsRpc(enveloppe([ligne('')]))?.[0]?.title).toBe('Notebook sans titre');
+    expect(mapperCarnetsRpc(enveloppe([ligne('Titre explicite')]))?.[0]?.title).toBe(
+      'Titre explicite',
+    );
+    expect(mapperCarnetsRpc(enveloppe([ligne('')]))?.[0]?.id).toBe(
+      '44444444-4444-4444-8444-444444444444',
+    );
   });
 
   it('mappe rLM1Ne sans inventer d’URL d’origine', () => {
@@ -126,11 +167,11 @@ describe('lib/rpc — mappers stricts', () => {
 });
 
 describe('lib/rpc — client et endpoints', () => {
-  it('appelle ub2Bae avec la charge capturée et le bon domaine', async () => {
+  it('appelle rBs0R avec la charge personnelle capturée et le bon domaine', async () => {
     const appels: Array<{ url: string; corps: URLSearchParams }> = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string, options: RequestInit) => {
       appels.push({ url, corps: new URLSearchParams(String(options.body)) });
-      return { ok: true, status: 200, text: async () => JSON.stringify(fixture('ub2Bae')) };
+      return { ok: true, status: 200, text: async () => JSON.stringify(fixture('rBs0R')) };
     }));
 
     const resultat = await listerCarnetsViaRpc(jetons, 'notebook.google.com');
@@ -143,8 +184,25 @@ describe('lib/rpc — client et endpoints', () => {
     expect(requete).toEqual([
       [
         [
-          'ub2Bae',
-          JSON.stringify([[2, null, [1], [1, null, null, null, null, null, null, null, null, [1, 3]]]]),
+          'rBs0R',
+          JSON.stringify([
+            [2, null, [1], [1, null, null, null, null, null, null, null, null, [1, 3]]],
+            500,
+            '',
+            [
+              [
+                'name',
+                'display_name',
+                'emoji',
+                'create_time',
+                'last_viewed_time',
+                'access_info',
+                'is_owner',
+                'effective_access.effective_role',
+              ],
+            ],
+            'is_owner=true OR is_shared=true',
+          ]),
           null,
           'generic',
         ],

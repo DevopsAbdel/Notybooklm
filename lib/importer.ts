@@ -28,6 +28,12 @@ import type { ImportItem, ImportQueue, Settings } from '~/types/models';
 /** Garde-fou transitoire : aucun état durable n'est conservé hors du storage. */
 let boucleActive = false;
 
+/**
+ * Marge appliquée au timeout du bus : le content script doit pouvoir répondre
+ * avec sa propre `SelectorError` (clé du sélecteur) avant le timeout générique.
+ */
+export const MARGE_TIMEOUT_BUS = 5_000;
+
 function attendre(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -60,7 +66,7 @@ async function traiterElement(
     await verifierScript(tabId, 'notebooklm');
     const resultat = await avecTimeout(
       sendToTab(tabId, { type: 'ADD_SOURCE', url: element.url, itemId: element.id }),
-      reglages.timeoutMs,
+      reglages.timeoutMs + MARGE_TIMEOUT_BUS,
       t.errors.timeout,
     );
     return resultat;

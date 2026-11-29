@@ -44,6 +44,12 @@ export default function YoutubeTab() {
   const disponibles = extraction?.videos.filter((video) => video.available) ?? [];
   const indisponibles = (extraction?.videos.length ?? 0) - disponibles.length;
 
+  // Une extraction appartient à une playlist : on la jette dès que l'onglet change.
+  useEffect(() => {
+    setExtraction(null);
+    setSelection(new Set());
+  }, [playlistId]);
+
   async function extraire() {
     if (!actif) return;
     setOccupé(true);
@@ -116,7 +122,15 @@ export default function YoutubeTab() {
       </Card>
 
       {!extraction ? (
-        <EmptyState icon="youtube" title={t.empty.noPlaylist} description={t.empty.noPlaylistText} />
+        playlistId ? (
+          <EmptyState
+            icon="youtube"
+            title={t.empty.playlistReady}
+            description={t.empty.playlistReadyText}
+          />
+        ) : (
+          <EmptyState icon="youtube" title={t.empty.noPlaylist} description={t.empty.noPlaylistText} />
+        )
       ) : extraction.videos.length === 0 ? (
         <EmptyState icon="alert" title={t.empty.noVideos} description={t.empty.noVideosText} />
       ) : (

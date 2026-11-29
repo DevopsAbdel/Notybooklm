@@ -74,7 +74,7 @@ export interface BackgroundResponseMap {
   GET_QUEUE: ImportQueue;
   ENQUEUE_URLS: { added: number; duplicates: number };
   LIST_REAL_NOTEBOOKS: ListeCarnetsResultat;
-  SYNC_REAL_NOTEBOOKS: { added: number; updated: number; total: number };
+  SYNC_REAL_NOTEBOOKS: { added: number; updated: number; removed: number; total: number };
   LIST_NOTEBOOK_SOURCES: SourceRef[];
   FETCH_LINK_FEED: DiscoveredLink[];
   EXTRACT_PAGE_LINKS: DiscoveredLink[];

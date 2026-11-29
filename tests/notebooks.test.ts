@@ -1,9 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { domaineSession, estAccueilNotebook, estSessionNotebook, listerCarnetsReels } from '~/lib/notebooks';
+import {
+  carnetsObsolescents,
+  domaineSession,
+  estAccueilNotebook,
+  estSessionNotebook,
+  libelleBadgeCarnet,
+  listerCarnetsReels,
+} from '~/lib/notebooks';
 import { activerOngletDashboard } from '~/lib/tabs';
 
-import type { TabInfo } from '~/types/models';
+import type { Notebook, RealNotebook, TabInfo } from '~/types/models';
 
 function onglet(url: string, id = 7): chrome.tabs.Tab {
   return {
@@ -93,6 +100,60 @@ describe('lib/notebooks — détection de session', () => {
     });
     expect(resultat.data.carnets).toHaveLength(1);
     expect(messages).toEqual(['CONTENT_PING', 'CONTENT_LIST_NOTEBOOKS']);
+  });
+});
+
+describe('lib/notebooks — purge et badge unique', () => {
+  function fiche(
+    id: string,
+    url: string,
+    options: { syncedAt?: number | null; notebookId?: string | null; role?: Notebook['role'] } = {},
+  ): Notebook {
+    return {
+      id,
+      title: 'Carnet de démonstration',
+      url,
+      folderId: null,
+      tagIds: [],
+      notes: '',
+      createdAt: 1,
+      updatedAt: 1,
+      notebookId: options.notebookId ?? null,
+      role: options.role ?? 'unknown',
+      syncedAt: options.syncedAt ?? null,
+      accountKey: 'default',
+    };
+  }
+
+  const reel: RealNotebook = {
+    id: '11111111-1111-4111-8111-111111111111',
+    title: 'Carnet réel de démonstration',
+    url: 'https://notebook.google.com/notebook/11111111-1111-4111-8111-111111111111',
+    role: 'owner',
+    accountKey: 'default',
+  };
+
+  it('purge seulement les fiches synchronisées absentes des vrais carnets', () => {
+    const fiches = [
+      fiche('fausse-1', 'https://notebook.google.com/notebook/aaaa', {
+        syncedAt: 2,
+        notebookId: 'aaaa',
+      }),
+      fiche('fausse-2', 'https://notebook.google.com/notebook/bbbb', {
+        syncedAt: 3,
+        notebookId: 'bbbb',
+      }),
+      fiche('manuelle', 'https://notebook.google.com/notebook/cccc'),
+      fiche('reelle', reel.url, { syncedAt: 4, notebookId: reel.id, role: 'owner' }),
+    ];
+
+    expect(carnetsObsolescents(fiches, [reel])).toEqual(['fausse-1', 'fausse-2']);
+  });
+
+  it('n’affiche qu’un seul badge cohérent par carte', () => {
+    expect(libelleBadgeCarnet({ syncedAt: null, role: 'unknown' })).toBe('Fiche locale');
+    expect(libelleBadgeCarnet({ syncedAt: 10, role: 'unknown' })).toBe('Synchronisé');
+    expect(libelleBadgeCarnet({ syncedAt: 10, role: 'viewer' })).toBe('Lecteur');
   });
 });
 

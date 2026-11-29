@@ -13,7 +13,7 @@ import { estUrlNotebook, normaliserUrl } from './urls';
 import { fail, ok, sendToTab } from '~/types/messages';
 import type { BusResult } from '~/types/messages';
 
-import type { ListeCarnetsResultat, SourceRef, TabInfo } from '~/types/models';
+import type { ListeCarnetsResultat, Notebook, RealNotebook, SourceRef, TabInfo } from '~/types/models';
 
 const TIMEOUT_CONTENU = 15_000;
 const CHEMINS_ACCUEIL = [
@@ -117,18 +117,48 @@ export async function listerCarnetsReels(
 }
 
 /**
+ * Fiches déjà synchronisées qui ne correspondent à aucun vrai carnet.
+ * Les fiches saisies à la main (`syncedAt === null`) ne sont jamais retirées.
+ */
+export function carnetsObsolescents(
+  notebooks: readonly Notebook[],
+  reels: readonly RealNotebook[],
+): string[] {
+  const idsReels = new Set(reels.map((reel) => reel.id));
+  const clesReelles = new Set(reels.map((reel) => cleUrl(reel.url)));
+  return notebooks
+    .filter(
+      (notebook) =>
+        notebook.syncedAt !== null &&
+        !idsReels.has(notebook.notebookId ?? '') &&
+        !clesReelles.has(cleUrl(notebook.url)),
+    )
+    .map((notebook) => notebook.id);
+}
+
+/** Un seul badge par carte : local, synchronisé, ou rôle réel. */
+export function libelleBadgeCarnet(
+  carnet: Pick<Notebook, 'syncedAt' | 'role'>,
+): string {
+  if (carnet.syncedAt === null) return t.dashboard.localOnly;
+  return carnet.role === 'unknown' ? t.dashboard.synced : t.dashboard.roles[carnet.role];
+}
+
+/**
  * Rattache durablement les carnets réels à la Bibliothèque locale (schéma v2).
  * Les fiches saisies à la main et leurs tags/dossiers sont conservées telles quelles.
+ * Les fiches précédemment synchronisées qui ne correspondent plus au RPC sont purgées.
  */
 export async function synchroniserCarnetsReels(
   openIfMissing = false,
-): Promise<BusResult<{ added: number; updated: number; total: number }>> {
+): Promise<BusResult<{ added: number; updated: number; removed: number; total: number }>> {
   const lecture = await listerCarnetsReels(openIfMissing);
   if (!lecture.ok) return lecture;
 
   const maintenant = Date.now();
   let added = 0;
   let updated = 0;
+  let removed = 0;
 
   const donnees = await modifierDonneesAtomiquement((brouillon) => {
     for (const reel of lecture.data.carnets) {
@@ -166,9 +196,15 @@ export async function synchroniserCarnetsReels(
         added += 1;
       }
     }
+
+    const aRetirer = new Set(carnetsObsolescents(brouillon.notebooks, lecture.data.carnets));
+    if (aRetirer.size > 0) {
+      brouillon.notebooks = brouillon.notebooks.filter((fiche) => !aRetirer.has(fiche.id));
+      removed += aRetirer.size;
+    }
   });
 
-  return ok({ added, updated, total: donnees.notebooks.length });
+  return ok({ added, updated, removed, total: donnees.notebooks.length });
 }
 
 /** Liste les sources déjà présentes dans un carnet réel. */

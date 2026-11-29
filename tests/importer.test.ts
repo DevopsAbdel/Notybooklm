@@ -201,6 +201,34 @@ describe('lib/importer — boucle séquentielle', () => {
     expect(final.status).toBe('idle');
   });
 
+  it('remonte la SelectorError même quand sa réponse dépasse le timeout réglé', async () => {
+    const env = creerEnvironnement();
+    const element = creerElement('https://exemple.test/a');
+    env.magasin[DONNEES_KEY] = {
+      ...creerDonneesInitiales(),
+      settings: { ...REGLAGES_RAPIDES, maxAttempts: 1 },
+    };
+    env.magasin[FILE_KEY] = {
+      ...fileAvec(element),
+      activeTabId: 7,
+    };
+
+    env.sendMessage.mockImplementation(async (_tabId: number, message: unknown) => {
+      if (estObjet(message) && message['type'] === 'CONTENT_PING') {
+        return ok({ pong: true, script: 'notebooklm' as const });
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1_100));
+      return fail('SELECTOR_NOT_FOUND', 'Élément introuvable (clé : confirmAddSource)');
+    });
+
+    await demarrerBoucle();
+
+    const final = env.magasin[FILE_KEY] as ImportQueue;
+    expect(final.items[0]?.error?.code).toBe('SELECTOR_NOT_FOUND');
+    expect(final.items[0]?.error?.message).toContain('confirmAddSource');
+    expect(final.items[0]?.status).not.toBe('success');
+  });
+
   it('ne remplace pas une annulation survenue pendant ADD_SOURCE', async () => {
     const env = creerEnvironnement();
     const element = creerElement('https://exemple.test/a');

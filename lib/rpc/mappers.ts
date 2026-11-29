@@ -3,32 +3,39 @@ import { z } from 'zod';
 
 import { DOMAINES_NOTEBOOKLM } from '~/lib/constants';
 import { COMPTE_LOCAL } from '~/lib/defaults';
+import { t } from '~/lib/i18n';
 
 import type { NotebookRole, RealNotebook, SourceRef } from '~/types/models';
 
-/** Enveloppe `batchexecute` : les trois premiers éléments sont invariants. */
-const enveloppeSchema = z.array(
-  z.tuple([z.literal('wrb.fr'), z.string(), z.string()]).rest(z.unknown()),
-);
+/**
+ * Enveloppe `batchexecute` : seul le PREMIER element est une réponse `wrb.fr`.
+ * Les suivants sont des métadonnées (`di`, `af.httprm`, …) et ne doivent pas
+ * être validés comme des réponses RPC.
+ */
+const enveloppeSchema = z
+  .tuple([z.tuple([z.literal('wrb.fr'), z.string(), z.string()]).rest(z.unknown())])
+  .rest(z.array(z.unknown()));
 
-/** Ligne de carnet renvoyée par `ub2Bae` (15 champs observés). */
-const ligneCarnetSchema = z.tuple([
-  z.string().min(1), // [0] titre
-  z.array(z.unknown()), // [1] détails
-  z.string().min(1), // [2] identifiant du carnet
-  z.string(), // [3] emoji
-  z.null(), // [4]
-  z.array(z.unknown()).min(1), // [5] métadonnées, dont le rôle en [0]
-  z.null(), // [6]
-  z.union([z.array(z.unknown()), z.null()]), // [7]
-  z.union([z.array(z.unknown()), z.null()]), // [8]
-  z.array(z.unknown()), // [9]
-  z.array(z.unknown()), // [10]
-  z.null(), // [11]
-  z.null(), // [12]
-  z.null(), // [13]
-  z.array(z.unknown()), // [14]
-]);
+/**
+ * Ligne renvoyée par `rBs0R` (11 champs minimum observés, 23 avec les champs
+ * optionnels). Le titre est toujours le champ [1] : aucun identifiant n'est
+ * jamais transformé en titre.
+ */
+const ligneCarnetSchema = z
+  .tuple([
+    z.string().regex(/^notebooks\/[^/]+$/, 'préfixe "notebooks/" attendu'), // [0] nom complet
+    z.string(), // [1] titre réel (peut être vide)
+    z.string(), // [2] emoji
+    z.array(z.unknown()), // [3] create_time
+    z.array(z.unknown()), // [4] last_viewed_time
+    z.array(z.unknown()), // [5] access_info
+    z.boolean(), // [6] is_owner
+    z.union([z.array(z.unknown()), z.null()]), // [7] customizations
+    z.union([z.array(z.unknown()), z.null()]), // [8] source_count
+    z.union([z.array(z.unknown()), z.null()]), // [9]
+    z.array(z.unknown()).min(1), // [10] effective_access.effective_role
+  ])
+  .rest(z.unknown());
 
 /** Ligne de source renvoyée par `rLM1Ne` (4 champs observés). */
 const ligneSourceSchema = z.tuple([
@@ -52,13 +59,18 @@ function chargeEnveloppe(valeur: unknown): unknown | null {
   }
 }
 
-/** `Notebook.userRole` : 1 = owner, 2 = editor, 3 = viewer (doc RPC publique). */
-function roleDepuisCode(valeur: unknown): NotebookRole {
+/**
+ * `effective_access.effective_role` observé sur `rBs0R` : 3 = propriétaire,
+ * 2 = éditeur, 1 = lecteur. Le booléen `is_owner` reste la source de vérité
+ * quand il est présent.
+ */
+function roleDepuisCode(valeur: unknown, estProprietaire: boolean): NotebookRole {
+  if (estProprietaire) return 'owner';
   const analyse = z.number().int().safeParse(valeur);
   if (!analyse.success) return 'unknown';
-  if (analyse.data === 1) return 'owner';
+  if (analyse.data === 3) return 'owner';
   if (analyse.data === 2) return 'editor';
-  if (analyse.data === 3) return 'viewer';
+  if (analyse.data === 1) return 'viewer';
   return 'unknown';
 }
 
@@ -70,8 +82,9 @@ function urlCarnet(id: string, domaine: string): string | null {
 }
 
 /**
- * Mappe la réponse de `ub2Bae` vers des carnets réels.
+ * Mappe la réponse de `rBs0R` vers les carnets personnels et partagés.
  * `null` si l'enveloppe ou une ligne a une forme inattendue : le repli DOM prend le relais.
+ * Le titre vient exclusivement du champ [1] ; jamais du nom `notebooks/<id>`.
  */
 export function mapperCarnetsRpc(
   valeur: unknown,
@@ -89,14 +102,16 @@ export function mapperCarnetsRpc(
   const vus = new Set<string>();
 
   for (const ligne of lignes) {
-    const url = urlCarnet(ligne[2], domaine);
-    if (!url || vus.has(ligne[2])) continue;
-    vus.add(ligne[2]);
+    const id = ligne[0].slice('notebooks/'.length);
+    const url = urlCarnet(id, domaine);
+    if (!url || vus.has(id)) continue;
+    vus.add(id);
+    const titre = ligne[1].trim();
     carnets.push({
-      id: ligne[2],
-      title: ligne[0],
+      id,
+      title: titre === '' ? t.library.untitledNotebook : titre,
       url,
-      role: roleDepuisCode(ligne[5][0]),
+      role: roleDepuisCode(ligne[10][0], ligne[6]),
       accountKey,
     });
   }

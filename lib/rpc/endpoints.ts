@@ -9,8 +9,28 @@ import { appelerRpc } from './client';
 import { mapperCarnetsRpc, mapperSourcesRpc } from './mappers';
 import { RPCIDS } from './rpcids';
 
-/** Charge utile exacte capturée pour `ub2Bae` sur la session live. */
-const PAYLOAD_CARNETS = [[2, null, [1], [1, null, null, null, null, null, null, null, null, [1, 3]]]];
+/**
+ * Charge utile exacte capturée pour `rBs0R` sur la session live (2026-11-29) :
+ * possédés et partagés, sans limite de pinned, avec le rôle effectif.
+ */
+const PAYLOAD_CARNETS: unknown[] = [
+  [2, null, [1], [1, null, null, null, null, null, null, null, null, [1, 3]]],
+  500,
+  '',
+  [
+    [
+      'name',
+      'display_name',
+      'emoji',
+      'create_time',
+      'last_viewed_time',
+      'access_info',
+      'is_owner',
+      'effective_access.effective_role',
+    ],
+  ],
+  'is_owner=true OR is_shared=true',
+];
 
 /** Charge utile exacte capturée pour `rLM1Ne` sur la session live. */
 function payloadSources(notebookId: string): unknown[] {

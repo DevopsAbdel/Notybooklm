@@ -25,13 +25,25 @@ export interface RpcidObserve {
 }
 
 export const RPCIDS: CatalogueRpcIds = {
-  // Capturé sur notebook.google.com : liste des carnets (titre, identifiant, rôle).
-  listNotebooks: 'ub2Bae',
+  // Capturé sur notebook.google.com : liste personnelle (possédés + partagés).
+  listNotebooks: 'rBs0R',
   // Capturé sur notebook.google.com : détail d'un carnet et de ses sources.
   listSources: 'rLM1Ne',
 };
 
 export const RPCIDS_OBSERVES: readonly RpcidObserve[] = [
+  {
+    id: 'ub2Bae',
+    capture: '2026-11-29',
+    observation:
+      'Liste « Sélection de notebooks » : 42 carnets publics/featured, titre en [0] et identifiant en [2]. Ne contient pas les carnets personnels. Non activé.',
+  },
+  {
+    id: 'izAoDd',
+    capture: '2026-11-29',
+    observation:
+      'Ajout de source par URL (f.req : [[[URL]], notebookId, ...]). Consigné pour diagnostic ; l’ajout reste automatisé par le DOM afin de préserver la session et les événements Google. Non activé.',
+  },
   {
     id: 'hPTbtc',
     capture: '2026-11-29',
@@ -49,11 +61,6 @@ export const RPCIDS_OBSERVES: readonly RpcidObserve[] = [
     capture: '2026-11-29',
     observation:
       'Observé en boucle sur une page de carnet, réponse texte courte. Contenu texte d’une source non confirmé. Non activé.',
-  },
-  {
-    id: 'rBs0R',
-    capture: '2026-11-29',
-    observation: 'Appel réseau observé sur l’accueil et les pages de carnet. Non activé.',
   },
   {
     id: 'ozz5Z',

@@ -59,6 +59,11 @@ export function identifiantVideoYouTube(url: string): string | null {
   }
 }
 
+/** Option du dialogue d'ajout à activer pour une URL donnée. */
+export function optionSource(url: string): 'youtube' | 'web' {
+  return identifiantVideoYouTube(url) ? 'youtube' : 'web';
+}
+
 /** Vrai si l'URL pointe vers un des deux domaines NotebookLM autorisés. */
 export function estUrlNotebook(url: string): boolean {
   try {

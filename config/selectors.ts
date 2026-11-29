@@ -40,23 +40,48 @@ export const SELECTEURS = {
       'text~=Add source',
     ],
   },
+  /** NotebookLM — onglet « Sources » des carnets affichés en vue à onglets. */
+  notebookSourcesTab: {
+    page: 'notebooklm',
+    role: 'Onglet « Sources »',
+    selectors: [
+      '[role="tab"][aria-controls*="source" i]',
+      '[role="tab"][id*="source" i]',
+    ],
+  },
   /** NotebookLM — panneau modal d'ajout de source. */
   sourceDialog: {
     page: 'notebooklm',
     role: 'Dialogue d’ajout de source',
-    selectors: ['[role="dialog"]', '[data-test-id="add-source-dialog"]', '[data-test-id="source-dialog"]'],
+    selectors: [
+      'add-sources-dialog',
+      '[data-test-id="add-source-dialog"]',
+      '[role="dialog"]:has(textarea[aria-label*="URL" i])',
+      '[role="dialog"]',
+    ],
   },
-  /** NotebookLM — option « Site web / lien » dans le dialogue. */
+  /** NotebookLM — option « Sites Web / Website » dans le dialogue. */
   webSourceOption: {
     page: 'notebooklm',
-    role: 'Option « Site web / Lien »',
+    role: 'Option « Sites Web / Website »',
     selectors: [
-      '[aria-label="Site web"]',
-      '[aria-label="Website"]',
-      '[aria-label*="URL" i]',
       '[data-test-id="source-type-web"]',
-      'text~=Site web',
-      'text~=Website',
+      '[aria-label="Sites Web"]',
+      '[aria-label="Website"]',
+      'text=Sites Web',
+      'text=Websites',
+      'text=Site web',
+      'text=Website',
+    ],
+  },
+  /** NotebookLM — option YouTube quand le dialogue distingue les types. */
+  youtubeSourceOption: {
+    page: 'notebooklm',
+    role: 'Option « YouTube »',
+    selectors: [
+      '[data-test-id="source-type-youtube"]',
+      '[aria-label="YouTube"]',
+      'text=YouTube',
     ],
   },
   /** NotebookLM — champ de saisie de l'URL de la source. */
@@ -64,6 +89,8 @@ export const SELECTEURS = {
     page: 'notebooklm',
     role: 'Champ de saisie de l’URL source',
     selectors: [
+      'textarea[aria-label^="Saisissez des URL"]',
+      'textarea[aria-label^="Enter URLs"]',
       'input[type="url"]',
       'input[placeholder*="URL" i]',
       'input[aria-label*="URL" i]',
@@ -76,12 +103,16 @@ export const SELECTEURS = {
     page: 'notebooklm',
     role: 'Bouton de confirmation d’ajout de source',
     selectors: [
+      'button~=Insérer',
+      'button~=Insert',
+      '[aria-label="Insérer"]',
+      '[aria-label="Insert"]',
       '[aria-label="Ajouter"]',
       '[aria-label="Add"]',
       '[data-test-id="confirm-add-source"]',
       'button[type="submit"]',
-      'text=Ajouter',
-      'text=Add',
+      'text=Insérer',
+      'text=Insert',
     ],
   },
   /** NotebookLM — champ de saisie du chat / prompt. */
@@ -170,27 +201,24 @@ export const SELECTEURS = {
     selectors: ['yt-formatted-string#playlist-name', 'h1#playlist-name', 'h1'],
   },
 
-  /** NotebookLM — page d'accueil : liste des carnets de l'utilisateur. */
+  /** NotebookLM — page d'accueil : SECTION PERSONNELLE uniquement, jamais la sélection publique. */
   notebookHomeList: {
     page: 'notebooklm',
-    role: 'Liste des carnets sur la page d’accueil',
+    role: 'Liste personnelle des carnets sur la page d’accueil',
     selectors: [
-      '[data-test-id="notebook-list"]',
-      '[data-test-id="notebooks-list"]',
-      '[aria-label*="notebooks" i]',
-      'main ul',
-      'main',
+      '[data-test-id="my-notebooks"]',
+      '.my-projects-container',
+      '[aria-label*="Mes notebooks" i]',
     ],
   },
-  /** NotebookLM — cartes/clients de carnet (liens canoniques `/notebook/…`). */
+  /** NotebookLM — cartes de la liste personnelle (liens canoniques `/notebook/…`). */
   notebookCards: {
     page: 'notebooklm',
-    role: 'Cartes de carnet sur la page d’accueil',
+    role: 'Cartes des carnets personnels sur la page d’accueil',
     selectors: [
       '[data-test-id="notebook-list-item"] a[href*="/notebook/"]',
+      '.my-projects-container a[href*="/notebook/"]',
       'a[href*="/notebook/"]',
-      'a[href*="/notebook"]',
-      '[role="listitem"]',
     ],
   },
   /** NotebookLM — lien canonique à l'intérieur d'une carte de carnet. */
@@ -210,6 +238,8 @@ export const SELECTEURS = {
     role: 'Titre d’un carnet réel',
     selectors: [
       '[data-test-id="notebook-title"]',
+      '[id$="-title"]',
+      '.project-button-title',
       '[aria-label*="notebook title" i]',
       'h3',
       'h2',

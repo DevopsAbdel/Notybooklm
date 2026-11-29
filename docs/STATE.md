@@ -106,13 +106,46 @@ npm run lint        ✅ 0 erreur
 npm run build       ✅ dashboard.html généré, WXT 0.21.5
 ```
 
-### Risques résiduels
+### Risques résiduels (après tranche 1)
 
 - Les `rpcid` `batchexecute` ne sont pas encore capturés : la couche RPC est structurellement prête mais **non active** ; le repli DOM de `config/selectors.ts` reste la seule source lue.
 - `lib/db.ts` (Dexie/IndexedDB) n'est pas encore introduit : la recherche globale et les artefacts volumineux restent en attente.
 - Les Collections Google, les 8 types Studio, la visionneuse, le Podcast Player, les exports avancés et les multi-comptes complets ne sont pas implémentés.
 - `GitHub MCP` nécessite `GITHUB_PERSONAL_ACCESS_TOKEN` dans l'environnement ; l'OAuth générique d'OpenCode n'est pas accepté par le serveur GitHub.
 
+## Phase 2 — tranche 2 (29/11/2026)
+
+### Livrée
+
+| Bloc | Résultat | Fichiers |
+| :--- | :--- | :--- |
+| RPC carnets | `rBs0R` (liste personnelle `is_owner=true OR is_shared=true`) activé pour `listNotebooks` ; `rLM1Ne` conserve les sources. `ub2Bae` (42 carnets publics/featured) et `izAoDd` (ajout de source) documentés **note-only**, non activés. | `lib/rpc/rpcids.ts`, `lib/rpc/endpoints.ts` |
+| Mapper strict | Tuple `rBs0R` validé par Zod 4 : titre exclusivement au champ `[1]`, identifiant `notebooks/<id>` en `[0]` ; aucun UUID n'est jamais transformé en titre. Repli « Notebook sans titre » seulement si le champ titre est explicitement vide. Enveloppe `batchexecute` : seul le premier élément est une réponse `wrb.fr`. | `lib/rpc/mappers.ts`, `lib/i18n.ts` |
+| Repli DOM | Liste scopée à la section personnelle `.my-projects-container` ; titre résolu via `aria-labelledby` / `[id$="-title"]`, jamais depuis l'UUID. | `config/selectors.ts`, `entrypoints/notebooklm.content/index.ts` |
+| Purge | `carnetsObsolescents()` retire les fiches `syncedAt !== null` absentes des vrais carnets ; les fiches saisies à la main sont préservées. **42 faux carnets purgés en live**, 0 titre UUID restant. | `lib/notebooks.ts`, `types/messages.ts` |
+| Badge Dashboard | Un seul badge cohérent par carte (`Fiche locale` / `Synchronisé` / rôle réel), au lieu du double badge contradictoire. | `entrypoints/dashboard/tabs/NotebooksTab.tsx`, `lib/notebooks.ts` |
+| `ADD_SOURCE` | Onglet `Sources` activé avant l'ajout en vue à onglets ; sélecteurs calibrés FR/EN (`Sites Web`/`Website`, `YouTube`, `Saisissez des URL`/`Enter URLs`, `Insérer`/`Insert`, `add-sources-dialog`). Option YouTube choisie quand le dialogue distingue les types. `clickSafely` utilise le clic natif et remonte au bouton réel. Confirmation tolérée si la source devient visible. | `config/selectors.ts`, `lib/dom.ts`, `lib/urls.ts`, `entrypoints/notebooklm.content/index.ts` |
+| Timeouts | `MARGE_TIMEOUT_BUS = 5_000` laisse remonter la vraie `SelectorError` (avec sa clé) avant le timeout générique du bus. | `lib/importer.ts` |
+| Side Panel | `YoutubeTab` distingue « Aucune playlist détectée » de « Playlist prête à être extraite » ; l'extraction est réinitialisée quand la playlist change. | `lib/i18n.ts`, `entrypoints/sidepanel/tabs/YoutubeTab.tsx` |
+
+### Validations exécutées
+
+```text
+npm test            ✅ 10 fichiers, 67 tests (fixtures 100 % anonymisées)
+npm run typecheck   ✅ 0 erreur
+npm run lint        ✅ 0 erreur
+npm run build       ✅ WXT 0.21.5
+```
+
+Contrôles live (Chrome `9222`) : 1 carnet personnel, titre réel, rôle `owner`, aucun UUID comme titre, un seul badge, import YouTube jusqu'au statut `success`. Aucun jeton, titre privé, cookie ou URL personnelle n'a été committé.
+
+### Risques résiduels
+
+- `hPTbtc` (contenu texte d'une source) reste **note-only**, non confirmé : le cache des sources réelles n'est pas encore activé.
+- `lib/db.ts` (Dexie/IndexedDB) n'est pas encore introduit : la recherche globale et les artefacts volumineux restent en attente.
+- Les Collections Google, les 8 types Studio, la visionneuse, le Podcast Player, les exports avancés et les multi-comptes complets ne sont pas implémentés.
+- `GitHub MCP` nécessite `GITHUB_PERSONAL_ACCESS_TOKEN` dans l'environnement ; l'OAuth générique d'OpenCode n'est pas accepté par le serveur GitHub.
+
 ### Prochaine étape
 
-Capture des `rpcid` réels depuis une session connectée (Chrome DevTools MCP) puis activation du repli RPC, suivie de l'introduction de Dexie/IndexedDB cloisonnée par `accountKey`. Aucune phase suivante ne sera lancée sans nouveau feu vert.
+Plan de la tranche 3 à valider avant tout code : Lot A (Dexie/IndexedDB cloisonné par `accountKey` + cache sources `hPTbtc`), Lot B (recherche globale Fuse.js), Lot C (Tags/Collections, dossiers de sources, renommage et gestion des carnets en lecture seule stricte). Aucune phase suivante ne sera lancée sans nouveau feu vert.

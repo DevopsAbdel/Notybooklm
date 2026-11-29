@@ -1,14 +1,24 @@
 import '~/assets/styles/global.css';
 
+import { SELECTEURS } from '~/config/selectors';
 import { DOMAINES_NOTEBOOKLM, MATCHES_NOTEBOOKLM } from '~/lib/constants';
 import { COMPTE_LOCAL, DONNEES_KEY, PARAMETRES_DEFAUT } from '~/lib/defaults';
 import { cleUrl } from '~/lib/discovered';
-import { clickSafely, queryAll, queryFirst, typeIntoField, waitForElement, waitForRemoval } from '~/lib/dom';
+import {
+  clickSafely,
+  queryAll,
+  queryFirst,
+  SelectorError,
+  typeIntoField,
+  waitForElement,
+  waitForEnabledElement,
+  waitForRemoval,
+} from '~/lib/dom';
 import { ExtensionError, enErreurBus } from '~/lib/errors';
 import { t } from '~/lib/i18n';
 import { extraireJetons, sessionValide } from '~/lib/rpc/auth';
 import { listerCarnetsViaRpc, listerSourcesViaRpc } from '~/lib/rpc/endpoints';
-import { estUrlNotebook, identifiantVideoYouTube, normaliserUrl } from '~/lib/urls';
+import { estUrlNotebook, identifiantVideoYouTube, normaliserUrl, optionSource } from '~/lib/urls';
 import { fail, isContentRequest, ok, sendToBackground } from '~/types/messages';
 import type { BusResult, ContentRequest } from '~/types/messages';
 
@@ -42,6 +52,15 @@ async function delaiAttente(): Promise<number> {
   return PARAMETRES_DEFAUT.timeoutMs;
 }
 
+/** En vue à onglets, le bouton d'ajout n'existe qu'après activation de « Sources ». */
+async function activerOngletSources(delai: number): Promise<void> {
+  if (queryFirst('addSourceButton')) return;
+  const onglet = queryFirst('notebookSourcesTab');
+  if (!onglet || onglet.getAttribute('aria-selected') === 'true') return;
+  clickSafely(onglet);
+  await waitForElement('addSourceButton', delai);
+}
+
 async function ajouterSource(url: string): Promise<BusResult<{ url: string }>> {
   const delai = await delaiAttente();
   try {
@@ -55,20 +74,47 @@ async function ajouterSource(url: string): Promise<BusResult<{ url: string }>> {
       throw new ExtensionError('SESSION_EXPIRED', t.errors.sessionExpired);
     }
 
+    await activerOngletSources(delai);
     clickSafely(await waitForElement('addSourceButton', delai));
 
-    const optionWeb = queryFirst('webSourceOption');
-    if (optionWeb) clickSafely(optionWeb);
+    // Le dialogue permet soit de choisir un type, soit de coller directement l'URL.
+    await waitForElement('sourceDialog', delai);
+    const option = optionSource(url) === 'youtube' ? 'youtubeSourceOption' : 'webSourceOption';
+    try {
+      clickSafely(await waitForElement(option, 3_000));
+    } catch {
+      // Repli : les vidéos YouTube s'ajoutent aussi via « Sites Web / YouTube ».
+      if (option === 'youtubeSourceOption') {
+        try {
+          clickSafely(await waitForElement('webSourceOption', 3_000));
+        } catch {
+          if (!queryFirst('urlInput')) throw new SelectorError(option, SELECTEURS[option].selectors, 'option indisponible');
+        }
+      } else if (!queryFirst('urlInput')) {
+        throw new SelectorError(option, SELECTEURS[option].selectors, 'option indisponible');
+      }
+    }
 
     const champ = await waitForElement('urlInput', delai);
     typeIntoField(champ, url);
 
-    clickSafely(await waitForElement('confirmAddSource', delai));
+    // Le bouton reste désactivé jusqu'à ce qu'Angular valide l'URL saisie.
+    clickSafely(await waitForEnabledElement('confirmAddSource', delai));
 
+    // Confirmation : fermeture du dialogue OU apparition de la source dans la
+    // liste (certaines versions de l'UI rouvrent le dialogue juste après).
+    const sourceVisible = (): boolean => {
+      const hote = new URL(url).hostname;
+      const motif = identifiantVideoYouTube(url);
+      const corps = document.body.innerText;
+      return motif ? corps.includes(motif) || /video_youtube/.test(corps) : corps.includes(url) || corps.includes(hote);
+    };
     try {
-      await waitForRemoval('sourceDialog', delai);
+      await waitForRemoval('sourceDialog', 5_000);
     } catch {
-      throw new ExtensionError('NETWORK_OR_DOM_ERROR', t.errors.confirmFailed);
+      if (!sourceVisible()) {
+        throw new ExtensionError('NETWORK_OR_DOM_ERROR', t.errors.confirmFailed);
+      }
     }
 
     return ok({ url });
@@ -119,6 +165,30 @@ function roleCarnet(carte: Element): NotebookRole {
   if (/éditeur|editor/.test(brute)) return 'editor';
   if (/lecteur|viewer/.test(brute)) return 'viewer';
   return 'unknown';
+}
+
+/** Résout un titre porté par `aria-labelledby` (le lien n'a souvent aucun texte). */
+function titreReference(element: Element | null): string {
+  if (!element) return '';
+  const identifiants = (element.getAttribute('aria-labelledby') ?? '')
+    .split(/\s+/)
+    .filter(Boolean);
+  for (const identifiant of identifiants) {
+    const titre = textePropre(document.getElementById(identifiant));
+    if (titre) return titre;
+  }
+  return '';
+}
+
+/** Titre réel uniquement : jamais l'identifiant UUID de l'URL. */
+function titreCarnet(carte: Element, parent: Element, lien: Element): string {
+  return (
+    titreReference(lien) ||
+    titreReference(carte) ||
+    texteElement(queryFirst('notebookCardTitle', carte)) ||
+    texteElement(queryFirst('notebookCardTitle', parent)) ||
+    t.library.untitledNotebook
+  );
 }
 
 /** Gère aussi le cas où la carte est elle-même le lien canonique. */
@@ -184,14 +254,14 @@ async function listerCarnets(): Promise<BusResult<ListeCarnetsResultat>> {
     }
   }
 
-  // Repli : DOM de la page, avec sélecteurs centralisés.
+  // Repli : DOM de la section personnelle uniquement, avec sélecteurs centralisés.
   const delai = await delaiAttente();
   try {
-    await waitForElement('notebookHomeList', delai);
+    const racine = await waitForElement('notebookHomeList', delai);
     const vus = new Set<string>();
     const carnets: RealNotebook[] = [];
 
-    for (const carte of queryAll('notebookCards')) {
+    for (const carte of queryAll('notebookCards', racine)) {
       const parent = carte.parentElement ?? carte;
       for (const lien of liensCarnet(carte)) {
         const href = lien.getAttribute('href');
@@ -206,15 +276,10 @@ async function listerCarnets(): Promise<BusResult<ListeCarnetsResultat>> {
         const cle = cleUrl(url);
         if (vus.has(cle)) continue;
         vus.add(cle);
-        const titre =
-          texteElement(queryFirst('notebookCardTitle', carte)) ||
-          texteElement(queryFirst('notebookCardTitle', parent)) ||
-          texteElement(carte) ||
-          texteElement(lien);
         const id = new URL(url).pathname.split('/').filter(Boolean).pop() ?? cle;
         carnets.push({
           id,
-          title: titre || id,
+          title: titreCarnet(carte, parent, lien),
           url,
           role: roleCarnet(carte),
           accountKey: jetons.accountKey,

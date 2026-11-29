@@ -5,6 +5,7 @@ import Card from '~/components/ui/Card';
 import EmptyState from '~/components/ui/EmptyState';
 import Icon from '~/components/ui/Icon';
 import { t } from '~/lib/i18n';
+import { libelleBadgeCarnet } from '~/lib/notebooks';
 import { notify } from '~/lib/toast';
 import { useAppStore } from '~/lib/store';
 import { sendToBackground } from '~/types/messages';
@@ -18,7 +19,6 @@ type VueDonnees = 'tags' | 'collections';
 
 function CarteCarnet({ carnet, compact }: { carnet: Notebook; compact: boolean }) {
   const tags = useAppStore((etat) => etat.data?.tags ?? []);
-  const nomRole = t.dashboard.roles[carnet.role];
   const etiquettes = carnet.tagIds.flatMap((id) => {
     const tag = tags.find((candidat) => candidat.id === id);
     return tag ? [tag] : [];
@@ -52,13 +52,8 @@ function CarteCarnet({ carnet, compact }: { carnet: Notebook; compact: boolean }
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] text-secondary">
-          {carnet.notebookId === null ? t.dashboard.localOnly : nomRole}
+          {libelleBadgeCarnet(carnet)}
         </span>
-        {carnet.syncedAt !== null && (
-          <span className="rounded bg-bordure/50 px-1.5 py-0.5 text-[10px] text-texte-muted">
-            {t.dashboard.synced}
-          </span>
-        )}
         {carnet.role === 'viewer' && (
           <span className="rounded bg-bordure/50 px-1.5 py-0.5 text-[10px] text-texte-muted">
             {t.dashboard.readonly}
