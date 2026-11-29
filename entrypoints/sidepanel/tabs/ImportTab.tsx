@@ -121,11 +121,12 @@ export default function ImportTab() {
       if (!silencieux) notify.error(resultat.error.message);
       return;
     }
-    setCarnetsReels(resultat.data);
+    const carnets = resultat.data.carnets;
+    setCarnetsReels(carnets);
     setCarnetUrl((precedent) =>
-      precedent && resultat.data.some((carnet) => carnet.url === precedent)
+      precedent && carnets.some((carnet) => carnet.url === precedent)
         ? precedent
-        : (resultat.data[0]?.url ?? ''),
+        : (carnets[0]?.url ?? ''),
     );
   }, []);
 

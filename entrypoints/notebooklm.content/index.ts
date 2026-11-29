@@ -1,16 +1,18 @@
 import '~/assets/styles/global.css';
 
-import { MATCHES_NOTEBOOKLM } from '~/lib/constants';
+import { DOMAINES_NOTEBOOKLM, MATCHES_NOTEBOOKLM } from '~/lib/constants';
 import { COMPTE_LOCAL, DONNEES_KEY, PARAMETRES_DEFAUT } from '~/lib/defaults';
 import { cleUrl } from '~/lib/discovered';
 import { clickSafely, queryAll, queryFirst, typeIntoField, waitForElement, waitForRemoval } from '~/lib/dom';
 import { ExtensionError, enErreurBus } from '~/lib/errors';
 import { t } from '~/lib/i18n';
-import { identifiantVideoYouTube, normaliserUrl } from '~/lib/urls';
+import { extraireJetons, sessionValide } from '~/lib/rpc/auth';
+import { listerCarnetsViaRpc, listerSourcesViaRpc } from '~/lib/rpc/endpoints';
+import { estUrlNotebook, identifiantVideoYouTube, normaliserUrl } from '~/lib/urls';
 import { fail, isContentRequest, ok, sendToBackground } from '~/types/messages';
 import type { BusResult, ContentRequest } from '~/types/messages';
 
-import type { NotebookRole, RealNotebook, SourceRef } from '~/types/models';
+import type { ListeCarnetsResultat, NotebookRole, RealNotebook, SessionNotebook, SourceRef } from '~/types/models';
 
 function estObjet(valeur: unknown): valeur is Record<string, unknown> {
   return typeof valeur === 'object' && valeur !== null && !Array.isArray(valeur);
@@ -138,7 +140,51 @@ function typeSource(url: string): SourceRef['kind'] {
   }
 }
 
-async function listerCarnets(): Promise<BusResult<RealNotebook[]>> {
+/** Domaine Google de la page courante : les deux domaines sont traités à égalité. */
+function domaineCourant(): string | null {
+  const hote = window.location.hostname;
+  return (
+    DOMAINES_NOTEBOOKLM.find((domaine) => hote === domaine || hote.endsWith(`.${domaine}`)) ?? null
+  );
+}
+
+/** Jetons de la session : scripts inline + URLs des appels RPC déjà émis par la page. */
+function jetonsSession(): ReturnType<typeof extraireJetons> {
+  const html = queryAll('sessionScripts')
+    .map((element) => element.textContent ?? '')
+    .join('\n');
+  const urls = performance
+    .getEntriesByType('resource')
+    .map((entree) => entree.name)
+    .filter((url) => url.includes('/batchexecute') && estUrlNotebook(url));
+  const accountKey =
+    new URL(window.location.href).searchParams.get('authuser') ?? COMPTE_LOCAL;
+  return extraireJetons(html, accountKey, urls);
+}
+
+function sessionActive(mode: SessionNotebook['mode']): SessionNotebook {
+  return { connecte: true, domaine: domaineCourant(), mode };
+}
+
+function identifiantCarnetCourant(): string | null {
+  const segments = window.location.pathname.split('/').filter(Boolean);
+  if (segments[0] !== 'notebook') return null;
+  return segments[1] ?? null;
+}
+
+async function listerCarnets(): Promise<BusResult<ListeCarnetsResultat>> {
+  const domaine = domaineCourant();
+  const jetons = jetonsSession();
+
+  // Source prioritaire : RPC capturé dans la session connectée.
+  if (domaine && sessionValide(jetons)) {
+    const resultat = await listerCarnetsViaRpc(jetons, domaine);
+    if (resultat.ok) {
+      return ok({ carnets: resultat.data, session: sessionActive('rpc') });
+    }
+  }
+
+  // Repli : DOM de la page, avec sélecteurs centralisés.
   const delai = await delaiAttente();
   try {
     await waitForElement('notebookHomeList', delai);
@@ -166,13 +212,17 @@ async function listerCarnets(): Promise<BusResult<RealNotebook[]>> {
           texteElement(carte) ||
           texteElement(lien);
         const id = new URL(url).pathname.split('/').filter(Boolean).pop() ?? cle;
-        const accountKey =
-          new URL(window.location.href).searchParams.get('authuser') ?? COMPTE_LOCAL;
-        carnets.push({ id, title: titre || id, url, role: roleCarnet(carte), accountKey });
+        carnets.push({
+          id,
+          title: titre || id,
+          url,
+          role: roleCarnet(carte),
+          accountKey: jetons.accountKey,
+        });
       }
     }
 
-    return ok(carnets);
+    return ok({ carnets, session: sessionActive('dom') });
   } catch (erreur) {
     const normalisee = enErreurBus(erreur);
     return fail(normalisee.code, normalisee.message);
@@ -180,6 +230,16 @@ async function listerCarnets(): Promise<BusResult<RealNotebook[]>> {
 }
 
 async function listerSources(): Promise<BusResult<SourceRef[]>> {
+  const domaine = domaineCourant();
+  const jetons = jetonsSession();
+  const notebookId = identifiantCarnetCourant();
+
+  // Source prioritaire : RPC capturé sur la page du carnet ouverte.
+  if (domaine && notebookId && sessionValide(jetons)) {
+    const resultat = await listerSourcesViaRpc(jetons, notebookId, domaine);
+    if (resultat.ok) return resultat;
+  }
+
   const delai = await delaiAttente();
   try {
     await waitForElement('notebookSourceList', delai);

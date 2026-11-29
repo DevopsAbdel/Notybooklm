@@ -149,6 +149,26 @@ export interface SourceRef {
   url: string;
   title: string;
   kind: 'url' | 'pdf' | 'video' | 'file' | 'unknown';
+  /** Identifiant renvoyé par le RPC ; `url` devient alors une référence locale au carnet. */
+  id?: string;
+}
+
+/** Origine des données lues dans la session NotebookLM. */
+export type ModeLecture = 'rpc' | 'dom';
+
+/** État de la session détectée, remonté au Dashboard pour un affichage explicite. */
+export interface SessionNotebook {
+  connecte: boolean;
+  /** Domaine Google réellement ouvert (`notebooklm.google.com` ou `notebook.google.com`). */
+  domaine: string | null;
+  /** `rpc` quand l'appel capturé a réussi, `dom` pour le repli, `null` si déconnecté. */
+  mode: ModeLecture | null;
+}
+
+/** Résultat d'une lecture de carnets avec l'état de la session utilisée. */
+export interface ListeCarnetsResultat {
+  carnets: RealNotebook[];
+  session: SessionNotebook;
 }
 
 /** Lien découvert dans un sitemap, un flux RSS/Atom ou une page web. */

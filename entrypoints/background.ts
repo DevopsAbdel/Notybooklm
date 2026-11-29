@@ -17,6 +17,7 @@ import { chargerDonnees, chargerFile } from '~/lib/storage';
 import { estUrlNotebook } from '~/lib/urls';
 import { extraireDepuisOnglet } from '~/lib/youtube';
 import {
+  activerOngletDashboard,
   listerOnglets,
   listerOngletsNotebook,
   ongletActif,
@@ -38,7 +39,11 @@ async function traiter(message: BackgroundRequest): Promise<BusResult<unknown>> 
       return fail('NOT_IMPLEMENTED', 'Ouverture gérée directement par le listener.');
 
     case 'OPEN_DASHBOARD': {
-      const tab = await chrome.tabs.create({ url: chrome.runtime.getURL('dashboard.html') });
+      const url = chrome.runtime.getURL('dashboard.html');
+      // Un seul Dashboard : on active et on focus l'onglet existant s'il y en a un.
+      const existant = await activerOngletDashboard(url);
+      if (existant) return ok(existant);
+      const tab = await chrome.tabs.create({ url });
       return ok(tabVersInfo(tab));
     }
 

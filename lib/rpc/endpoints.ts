@@ -9,33 +9,48 @@ import { appelerRpc } from './client';
 import { mapperCarnetsRpc, mapperSourcesRpc } from './mappers';
 import { RPCIDS } from './rpcids';
 
-const BASE_RPC = 'https://notebooklm.google.com/_/LabsTailwindUi/data/batchexecute';
+/** Charge utile exacte capturée pour `ub2Bae` sur la session live. */
+const PAYLOAD_CARNETS = [[2, null, [1], [1, null, null, null, null, null, null, null, null, [1, 3]]]];
+
+/** Charge utile exacte capturée pour `rLM1Ne` sur la session live. */
+function payloadSources(notebookId: string): unknown[] {
+  return [...PAYLOAD_CARNETS, null, notebookId, 20];
+}
+
+/** Le domaine RPC est celui de la session connectée, jamais une valeur codée en dur. */
+export function baseRpc(domaine: string): string {
+  return `https://${domaine}/_/LabsTailwindUi/data/batchexecute`;
+}
 
 export async function listerCarnetsViaRpc(
   tokens: SessionTokens,
+  domaine: string,
 ): Promise<BusResult<RealNotebook[]>> {
   const rpcid = RPCIDS.listNotebooks;
   if (!rpcid) return fail('RPC_NOT_CONFIGURED', t.errors.rpcNotConfigured);
   return appelerRpc({
-    baseUrl: BASE_RPC,
+    baseUrl: baseRpc(domaine),
     tokens,
     rpcid,
-    payload: [],
-    mapper: (valeur) => mapperCarnetsRpc(valeur, tokens.accountKey),
+    payload: PAYLOAD_CARNETS,
+    sourcePath: '/',
+    mapper: (valeur) => mapperCarnetsRpc(valeur, tokens.accountKey, domaine),
   });
 }
 
 export async function listerSourcesViaRpc(
   tokens: SessionTokens,
   notebookId: string,
+  domaine: string,
 ): Promise<BusResult<SourceRef[]>> {
   const rpcid = RPCIDS.listSources;
   if (!rpcid) return fail('RPC_NOT_CONFIGURED', t.errors.rpcNotConfigured);
   return appelerRpc({
-    baseUrl: BASE_RPC,
+    baseUrl: baseRpc(domaine),
     tokens,
     rpcid,
-    payload: [notebookId],
-    mapper: mapperSourcesRpc,
+    payload: payloadSources(notebookId),
+    sourcePath: `/notebook/${encodeURIComponent(notebookId)}`,
+    mapper: (valeur) => mapperSourcesRpc(valeur, notebookId, domaine),
   });
 }

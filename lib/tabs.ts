@@ -39,3 +39,19 @@ export async function trouverOngletNotebook(): Promise<TabInfo | null> {
   const info = tabVersInfo(choix);
   return info.tabId >= 0 ? info : null;
 }
+
+/**
+ * Réutilise un Dashboard déjà ouvert : l'active dans sa fenêtre puis ramène
+ * cette fenêtre au premier plan. Renvoie `null` s'il faut créer l'onglet.
+ */
+export async function activerOngletDashboard(url: string): Promise<TabInfo | null> {
+  const onglets = await chrome.tabs.query({ url });
+  const cible = onglets.find((tab) => tab.url === url && tab.id !== undefined);
+  if (!cible || cible.id === undefined) return null;
+
+  await chrome.tabs.update(cible.id, { active: true });
+  if (cible.windowId !== undefined && cible.windowId !== chrome.windows.WINDOW_ID_NONE) {
+    await chrome.windows.update(cible.windowId, { focused: true });
+  }
+  return tabVersInfo(cible);
+}

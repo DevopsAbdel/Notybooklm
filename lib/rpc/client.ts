@@ -17,6 +17,8 @@ export interface AppelRpcOptions<T> {
   rpcid: string | null;
   payload: unknown;
   mapper: (valeur: unknown) => T | null;
+  /** Chemin de la page à l'origine de l'appel (`source-path` dans la capture). */
+  sourcePath?: string;
   timeoutMs?: number;
 }
 
@@ -25,15 +27,18 @@ export async function appelerRpc<T>(options: AppelRpcOptions<T>): Promise<BusRes
   if (!estUrlNotebook(options.baseUrl)) return fail('RPC_FORBIDDEN', t.errors.rpcForbidden);
   if (!sessionValide(options.tokens)) return fail('SESSION_EXPIRED', t.errors.rpcSessionMissing);
 
+  const url = new URL(options.baseUrl);
+  if (options.sourcePath) url.searchParams.set('source-path', options.sourcePath);
+
   const controle = new AbortController();
   const minuteur = setTimeout(() => controle.abort(), options.timeoutMs ?? TIMEOUT_DEFAUT);
 
   try {
-    const reponse = await fetch(options.baseUrl, {
+    const reponse = await fetch(url.href, {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'content-type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-      body: encoderRequete(options.rpcid, options.payload),
+      body: encoderRequete(options.rpcid, options.payload, options.tokens.snlm0e),
       signal: controle.signal,
     });
     if (!reponse.ok) {

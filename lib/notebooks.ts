@@ -1,6 +1,7 @@
 /** Lecture des carnets réels et de leurs sources via le content script NotebookLM. */
 import { nanoid } from 'nanoid';
 
+import { DOMAINES_NOTEBOOKLM } from './constants';
 import { cleUrl } from './discovered';
 import { enErreurBus } from './errors';
 import { t } from './i18n';
@@ -12,9 +13,8 @@ import { estUrlNotebook, normaliserUrl } from './urls';
 import { fail, ok, sendToTab } from '~/types/messages';
 import type { BusResult } from '~/types/messages';
 
-import type { RealNotebook, SourceRef } from '~/types/models';
+import type { ListeCarnetsResultat, SourceRef, TabInfo } from '~/types/models';
 
-const ACCUEIL_NOTEBOOKLM = 'https://notebooklm.google.com/';
 const TIMEOUT_CONTENU = 15_000;
 const CHEMINS_ACCUEIL = [
   '/',
@@ -28,18 +28,39 @@ const CHEMINS_ACCUEIL = [
   '/notebooks/',
 ] as const;
 
-/** Vrai si l'URL est la page d'accueil (et non la page d'un carnet précis). */
+/** Vrai si l'URL est une page d'accueil NotebookLM (tous domaines confondus). */
 export function estAccueilNotebook(url: string): boolean {
   try {
-    const objet = new URL(url);
     if (!estUrlNotebook(url)) return false;
-    return (
-      (CHEMINS_ACCUEIL as readonly string[]).includes(objet.pathname) ||
-      !objet.pathname.startsWith('/notebook/')
-    );
+    const chemin = new URL(url).pathname;
+    return (CHEMINS_ACCUEIL as readonly string[]).includes(chemin);
   } catch {
     return false;
   }
+}
+
+/**
+ * Vrai si l'URL appartient à une session NotebookLM connectée, y compris une
+ * page de carnet `/notebook/<id>` sur `notebook.google.com` ou `notebooklm.google.com`.
+ */
+export function estSessionNotebook(url: string): boolean {
+  return estUrlNotebook(url);
+}
+
+/** Domaine à ouvrir par défaut : celui d'un onglet déjà présent, sinon le premier autorisé. */
+export function domaineSession(onglets: readonly TabInfo[]): string {
+  for (const onglet of onglets) {
+    try {
+      const hote = new URL(onglet.url).hostname;
+      const trouve = DOMAINES_NOTEBOOKLM.find(
+        (domaine) => hote === domaine || hote.endsWith(`.${domaine}`),
+      );
+      if (trouve) return trouve;
+    } catch {
+      // URL d'onglet invalide : on passe au suivant.
+    }
+  }
+  return DOMAINES_NOTEBOOKLM[0] ?? 'notebooklm.google.com';
 }
 
 async function attendreChargement(tabId: number): Promise<void> {
@@ -63,18 +84,27 @@ function erreurBus(erreur: unknown): BusResult<never> {
 }
 
 /**
- * Liste les carnets réels de l'utilisateur.
- * Par défaut, lit un onglet d'accueil déjà ouvert sans en créer un nouveau.
- * `openIfMissing` est réservé à l'action explicite « Actualiser les carnets ».
+ * Liste les carnets réels de l'utilisateur avec l'état de la session utilisée.
+ *
+ * Un onglet sur `/notebook/<id>` compte comme une session connectée : `ub2Bae`
+ * est appelé depuis la page elle-même. L'accueil reste privilégié pour le repli
+ * DOM, mais n'est plus imposé. `openIfMissing` est réservé à l'action explicite.
  */
-export async function listerCarnetsReels(openIfMissing = false): Promise<BusResult<RealNotebook[]>> {
+export async function listerCarnetsReels(
+  openIfMissing = false,
+): Promise<BusResult<ListeCarnetsResultat>> {
   try {
     const onglets = await listerOngletsNotebook();
     const accueil = onglets.find((onglet) => estAccueilNotebook(onglet.url));
-    if (!accueil && !openIfMissing) {
+    const session = onglets.find((onglet) => estSessionNotebook(onglet.url));
+    if (!accueil && !session && !openIfMissing) {
       return fail('NO_HOME_TAB', t.errors.noHomeTab);
     }
-    const cible = accueil ?? tabVersInfo(await ouvrirEnArrierePlan(ACCUEIL_NOTEBOOKLM));
+
+    const cible =
+      accueil ??
+      session ??
+      tabVersInfo(await ouvrirEnArrierePlan(`https://${domaineSession(onglets)}/`));
     await verifierScript(cible.tabId, 'notebooklm');
     return await avecTimeout(
       sendToTab(cible.tabId, { type: 'CONTENT_LIST_NOTEBOOKS' }),
@@ -101,7 +131,7 @@ export async function synchroniserCarnetsReels(
   let updated = 0;
 
   const donnees = await modifierDonneesAtomiquement((brouillon) => {
-    for (const reel of lecture.data) {
+    for (const reel of lecture.data.carnets) {
       const cle = cleUrl(reel.url);
       const existant = brouillon.notebooks.find(
         (fiche) =>

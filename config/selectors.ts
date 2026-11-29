@@ -97,6 +97,12 @@ export const SELECTEURS = {
       'textarea',
     ],
   },
+  /** NotebookLM — scripts inline portant les jetons de session Google. */
+  sessionScripts: {
+    page: 'notebooklm',
+    role: 'Scripts inline contenant les jetons de session',
+    selectors: ['script:not([src])', 'head script'],
+  },
   /** NotebookLM — marqueur de session expirée / page de connexion. */
   sessionExpired: {
     page: 'notebooklm',

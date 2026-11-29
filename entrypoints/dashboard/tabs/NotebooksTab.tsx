@@ -9,9 +9,9 @@ import { notify } from '~/lib/toast';
 import { useAppStore } from '~/lib/store';
 import { sendToBackground } from '~/types/messages';
 
-import type { Notebook } from '~/types/models';
+import type { Notebook, SessionNotebook } from '~/types/models';
 
-const ENTREE_ACCUEIL = 'https://notebooklm.google.com/';
+const ENTREE_ACCUEIL = 'https://notebook.google.com/';
 
 type ModeAffichage = 'list' | 'grid';
 type VueDonnees = 'tags' | 'collections';
@@ -81,22 +81,29 @@ function CarteCarnet({ carnet, compact }: { carnet: Notebook; compact: boolean }
 export default function NotebooksTab() {
   const carnets = useAppStore((etat) => etat.data?.notebooks ?? []);
   const actualiserDonnees = useAppStore((etat) => etat.actualiserDonnees);
-  const [connecte, setConnecte] = useState<boolean | null>(null);
+  const [session, setSession] = useState<SessionNotebook>({
+    connecte: false,
+    domaine: null,
+    mode: null,
+  });
+  const [lectureEnCours, setLectureEnCours] = useState(true);
   const [occupe, setOccupe] = useState(false);
   const [mode, setMode] = useState<ModeAffichage>('list');
   const [vue, setVue] = useState<VueDonnees>('tags');
 
   const charger = useCallback(async (ouvrirSiAbsent: boolean) => {
+    setLectureEnCours(true);
     const resultat = await sendToBackground({
       type: 'LIST_REAL_NOTEBOOKS',
       openIfMissing: ouvrirSiAbsent,
     });
     if (resultat.ok) {
-      setConnecte(true);
-      return;
+      setSession(resultat.data.session);
+    } else {
+      setSession({ connecte: false, domaine: null, mode: null });
+      if (resultat.error.code !== 'NO_HOME_TAB') notify.error(resultat.error.message);
     }
-    setConnecte(resultat.error.code === 'NO_HOME_TAB' ? false : null);
-    if (resultat.error.code !== 'NO_HOME_TAB') notify.error(resultat.error.message);
+    setLectureEnCours(false);
   }, []);
 
   useEffect(() => {
@@ -104,9 +111,10 @@ export default function NotebooksTab() {
   }, [charger]);
 
   async function ouvrirNotebookLM() {
+    const url = session.domaine ? `https://${session.domaine}/` : ENTREE_ACCUEIL;
     const resultat = await sendToBackground({
       type: 'OPEN_NOTEBOOK_TAB',
-      url: ENTREE_ACCUEIL,
+      url,
     });
     if (!resultat.ok) {
       notify.error(resultat.error.message);
@@ -137,29 +145,43 @@ export default function NotebooksTab() {
   const mesCarnets = carnets.filter((carnet) => carnet.role !== 'viewer');
   const partages = carnets.filter((carnet) => carnet.role === 'viewer');
   const grille = mode === 'grid' ? 'sm:grid-cols-2 lg:grid-cols-3' : 'sm:grid-cols-1';
+  const libelleConnexion =
+    session.connecte && session.domaine
+      ? t.dashboard.connectedDetail.replace('{domaine}', session.domaine)
+      : t.dashboard.disconnected;
+  const libelleMode =
+    session.mode === 'rpc'
+      ? t.dashboard.modeRpc
+      : session.mode === 'dom'
+        ? t.dashboard.modeDom
+        : t.dashboard.modeUnknown;
 
   return (
     <div className="space-y-4">
       <Card title={t.dashboard.connectionTitle}>
         <div className="flex flex-wrap items-center gap-2">
           <span
-            className={`flex-1 text-sm ${
-              connecte === true
-                ? 'text-secondary'
-                : connecte === false
-                  ? 'text-erreur'
-                  : 'text-texte-muted'
-            }`}
+            role="status"
+            aria-live="polite"
+            className={`flex-1 text-sm ${session.connecte ? 'text-secondary' : 'text-erreur'}`}
           >
-            {connecte === true
-              ? t.dashboard.connected
-              : connecte === false
-                ? t.dashboard.disconnected
-                : t.app.loading}
+            <span
+              aria-hidden="true"
+              className={`mr-2 inline-block h-2 w-2 rounded-full ${
+                session.connecte ? 'bg-green-500' : 'bg-erreur'
+              }`}
+            />
+            {lectureEnCours ? t.app.loading : libelleConnexion}
+            {session.connecte && (
+              <span className="ml-2 rounded bg-primary/15 px-1.5 py-0.5 text-[10px]">
+                {libelleMode}
+              </span>
+            )}
           </span>
           <Button
             icon="link"
             variante="secondaire"
+            aria-label={t.dashboard.openNotebookLM}
             onClick={() => void ouvrirNotebookLM()}
           >
             {t.dashboard.openNotebookLM}
@@ -167,14 +189,23 @@ export default function NotebooksTab() {
           <Button
             icon="refresh"
             variante="secondaire"
+            title={t.dashboard.refreshHint}
             onClick={() => void charger(true)}
           >
             {t.dashboard.refresh}
           </Button>
-          <Button icon="sparkles" onClick={() => void synchroniser()} loading={occupe}>
+          <Button
+            icon="sparkles"
+            title={t.dashboard.syncHint}
+            onClick={() => void synchroniser()}
+            loading={occupe}
+          >
             {occupe ? t.dashboard.syncing : t.dashboard.sync}
           </Button>
         </div>
+        {!session.connecte && !lectureEnCours && (
+          <p className="nb-texte-attenue mt-2 text-xs">{t.dashboard.disconnectedHint}</p>
+        )}
       </Card>
 
       <Card title={t.dashboard.notebooks}>

@@ -8,8 +8,8 @@ import type {
   AppData,
   DiscoveredLink,
   ImportQueue,
+  ListeCarnetsResultat,
   PlaylistExtraction,
-  RealNotebook,
   SourceRef,
   TabInfo,
 } from './models';
@@ -73,7 +73,7 @@ export interface BackgroundResponseMap {
   OPEN_DASHBOARD: TabInfo;
   GET_QUEUE: ImportQueue;
   ENQUEUE_URLS: { added: number; duplicates: number };
-  LIST_REAL_NOTEBOOKS: RealNotebook[];
+  LIST_REAL_NOTEBOOKS: ListeCarnetsResultat;
   SYNC_REAL_NOTEBOOKS: { added: number; updated: number; total: number };
   LIST_NOTEBOOK_SOURCES: SourceRef[];
   FETCH_LINK_FEED: DiscoveredLink[];
@@ -111,7 +111,7 @@ export interface ContentResponseMap {
   ADD_SOURCE: { url: string };
   CONTENT_INJECT_PROMPT: { injected: true };
   CONTENT_EXTRACT_PLAYLIST: PlaylistExtraction;
-  CONTENT_LIST_NOTEBOOKS: RealNotebook[];
+  CONTENT_LIST_NOTEBOOKS: ListeCarnetsResultat;
   CONTENT_LIST_SOURCES: SourceRef[];
 }
 
