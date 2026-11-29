@@ -1,0 +1,80 @@
+/** Feuille locale de mise en forme du fil imprimé (aucun CDN, CSP MV3). */
+.nb-chat-print {
+  color: #f1f5f9;
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.nb-chat-print section {
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid #334155;
+  padding-bottom: 1rem;
+}
+
+.nb-chat-print h1,
+.nb-chat-print h2,
+.nb-chat-print h3,
+.nb-chat-print h4,
+.nb-chat-print h5,
+.nb-chat-print h6 {
+  color: #a78bfa;
+  font-weight: 700;
+  margin-bottom: 0.5rem;
+}
+
+.nb-chat-print pre {
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 0.5rem;
+  overflow-x: auto;
+  padding: 0.75rem;
+  white-space: pre-wrap;
+}
+
+.nb-chat-print table {
+  border-collapse: collapse;
+  margin: 0.5rem 0;
+  width: 100%;
+}
+
+.nb-chat-print td,
+.nb-chat-print th {
+  border: 1px solid #334155;
+  padding: 0.25rem 0.5rem;
+  text-align: left;
+}
+
+.nb-chat-print .nb-sources {
+  color: #cbd5e1;
+  font-size: 0.75rem;
+}
+
+@media print {
+  .nb-chat-print {
+    color: #0f172a;
+  }
+
+  .nb-chat-print h1,
+  .nb-chat-print h2,
+  .nb-chat-print h3,
+  .nb-chat-print h4,
+  .nb-chat-print h5,
+  .nb-chat-print h6 {
+    color: #6d28d9;
+  }
+
+  .nb-chat-print section {
+    break-inside: avoid;
+    border-color: #cbd5e1;
+  }
+
+  .nb-chat-print pre {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+  }
+
+  .nb-chat-print td,
+  .nb-chat-print th {
+    border-color: #cbd5e1;
+  }
+}

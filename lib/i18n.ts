@@ -342,6 +342,16 @@ export const fr = {
       noExcerpt: 'Le texte intégral n’est pas encore disponible localement.',
       untitled: 'Sans titre',
     },
+    chat: {
+      title: 'Export du fil de discussion',
+      sourcesTitle: 'Sources citées',
+      question: 'Question',
+      exportMarkdown: 'Exporter en Markdown',
+      printPdf: 'Imprimer / PDF',
+      markdownDone: 'Markdown téléchargé',
+      noSelection: 'Sélectionnez au moins une question.',
+      empty: 'Aucune question à exporter.',
+    },
   },
   prompts: {
     title: 'Bibliothèque de prompts',
