@@ -1,7 +1,7 @@
 import '~/assets/styles/global.css';
 
 import { MATCHES_NOTEBOOKLM } from '~/lib/constants';
-import { PARAMETRES_DEFAUT } from '~/lib/defaults';
+import { DONNEES_KEY, PARAMETRES_DEFAUT } from '~/lib/defaults';
 import { cleUrl } from '~/lib/discovered';
 import { clickSafely, queryAll, queryFirst, typeIntoField, waitForElement, waitForRemoval } from '~/lib/dom';
 import { ExtensionError, enErreurBus } from '~/lib/errors';
@@ -12,12 +12,39 @@ import type { BusResult, ContentRequest } from '~/types/messages';
 
 import type { NotebookRole, RealNotebook, SourceRef } from '~/types/models';
 
-const DELAI_ATTENTE = PARAMETRES_DEFAUT.timeoutMs;
+function estObjet(valeur: unknown): valeur is Record<string, unknown> {
+  return typeof valeur === 'object' && valeur !== null && !Array.isArray(valeur);
+}
+
+/** Respecte le réglage utilisateur sans dépendre du schéma Zod dans le content script. */
+async function delaiAttente(): Promise<number> {
+  try {
+    const resultat: unknown = await chrome.storage.local.get(DONNEES_KEY);
+    if (!estObjet(resultat)) return PARAMETRES_DEFAUT.timeoutMs;
+    const donnees = resultat[DONNEES_KEY];
+    if (!estObjet(donnees)) return PARAMETRES_DEFAUT.timeoutMs;
+    const reglages = donnees['settings'];
+    if (!estObjet(reglages)) return PARAMETRES_DEFAUT.timeoutMs;
+    const timeout = reglages['timeoutMs'];
+    if (
+      typeof timeout === 'number' &&
+      Number.isInteger(timeout) &&
+      timeout >= 1_000 &&
+      timeout <= 120_000
+    ) {
+      return timeout;
+    }
+  } catch {
+    // Stockage momentanément indisponible : on conserve le délai par défaut.
+  }
+  return PARAMETRES_DEFAUT.timeoutMs;
+}
 
 async function ajouterSource(url: string): Promise<BusResult<{ url: string }>> {
+  const delai = await delaiAttente();
   try {
     try {
-      await waitForElement('pageLoaded', DELAI_ATTENTE);
+      await waitForElement('pageLoaded', delai);
     } catch {
       throw new ExtensionError('PAGE_NOT_READY', t.errors.pageNotReady);
     }
@@ -26,18 +53,18 @@ async function ajouterSource(url: string): Promise<BusResult<{ url: string }>> {
       throw new ExtensionError('SESSION_EXPIRED', t.errors.sessionExpired);
     }
 
-    clickSafely(await waitForElement('addSourceButton', DELAI_ATTENTE));
+    clickSafely(await waitForElement('addSourceButton', delai));
 
     const optionWeb = queryFirst('webSourceOption');
     if (optionWeb) clickSafely(optionWeb);
 
-    const champ = await waitForElement('urlInput', DELAI_ATTENTE);
+    const champ = await waitForElement('urlInput', delai);
     typeIntoField(champ, url);
 
-    clickSafely(await waitForElement('confirmAddSource', DELAI_ATTENTE));
+    clickSafely(await waitForElement('confirmAddSource', delai));
 
     try {
-      await waitForRemoval('sourceDialog', DELAI_ATTENTE);
+      await waitForRemoval('sourceDialog', delai);
     } catch {
       throw new ExtensionError('NETWORK_OR_DOM_ERROR', t.errors.confirmFailed);
     }
@@ -50,8 +77,9 @@ async function ajouterSource(url: string): Promise<BusResult<{ url: string }>> {
 }
 
 async function injecterPrompt(texte: string): Promise<BusResult<{ injected: true }>> {
+  const delai = await delaiAttente();
   try {
-    const champ = await waitForElement('chatInput', DELAI_ATTENTE);
+    const champ = await waitForElement('chatInput', delai);
     typeIntoField(champ, texte);
     return ok({ injected: true });
   } catch (erreur) {
@@ -111,8 +139,9 @@ function typeSource(url: string): SourceRef['kind'] {
 }
 
 async function listerCarnets(): Promise<BusResult<RealNotebook[]>> {
+  const delai = await delaiAttente();
   try {
-    await waitForElement('notebookHomeList', DELAI_ATTENTE);
+    await waitForElement('notebookHomeList', delai);
     const vus = new Set<string>();
     const carnets: RealNotebook[] = [];
 
@@ -149,8 +178,9 @@ async function listerCarnets(): Promise<BusResult<RealNotebook[]>> {
 }
 
 async function listerSources(): Promise<BusResult<SourceRef[]>> {
+  const delai = await delaiAttente();
   try {
-    await waitForElement('notebookSourceList', DELAI_ATTENTE);
+    await waitForElement('notebookSourceList', delai);
     const cartes = queryAll('sourceCards');
     const liens: Element[] = [];
 

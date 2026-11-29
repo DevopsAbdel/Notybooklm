@@ -74,6 +74,13 @@ export function elementParId(file: ImportQueue, id: string): ImportItem | undefi
   return file.items.find((element) => element.id === id);
 }
 
+/** Marque l'élément sélectionné comme en cours avant l'envoi de ADD_SOURCE. */
+export function marquerElementEnCours(file: ImportQueue, id: string): ImportQueue {
+  const element = elementParId(file, id);
+  if (!element || element.status !== 'pending') return file;
+  return modifierElement(file, id, { status: 'running' });
+}
+
 export function prochainElement(file: ImportQueue, maintenant = Date.now()): ImportItem | null {
   const candidats = file.items
     .filter((element) => element.status === 'pending' && element.nextAttemptAt <= maintenant)

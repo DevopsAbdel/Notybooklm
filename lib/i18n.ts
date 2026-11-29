@@ -255,8 +255,10 @@ export const fr = {
     importFailed: 'L’import a échoué.',
     confirmFailed: 'La confirmation de l’ajout de source n’a pas été détectée.',
     invalidFeedUrl: 'URL de sitemap ou de flux invalide.',
+    invalidNotebookUrl: 'Seules les URLs NotebookLM sont autorisées.',
     feedTooLarge: 'Le sitemap ou le flux est trop volumineux (limite : 5 Mo).',
     feedUnavailable: 'Le sitemap ou le flux est introuvable ou inaccessible.',
+    feedInvalidXml: 'Le sitemap ou le flux contient du XML invalide.',
     pageLinksUnavailable:
       'Liens de la page indisponibles : cliquez sur l’icône de l’extension puis réessayez.',
     noHomeTab: 'Ouvrez la page d’accueil NotebookLM puis cliquez sur « Actualiser les carnets ».',

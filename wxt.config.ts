@@ -13,6 +13,7 @@ export default defineConfig({
     description:
       'Import en masse d’URLs, gestion locale des carnets et des prompts pour NotebookLM.',
     permissions: [
+      'alarms',
       'storage',
       'tabs',
       'sidePanel',

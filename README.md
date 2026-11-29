@@ -28,8 +28,9 @@ Extension Chrome **Manifest V3** qui reproduit les fonctions utiles de « Notebo
 
 ```bash
 npm install
-npm run dev        # serveur de développement WXT, extension à charger depuis .output/chrome-mv3
+npm run dev        # serveur de développement WXT, extension à charger depuis .output/chrome-mv3-dev
 npm run typecheck  # TypeScript strict, zéro erreur
+npm test           # suite Vitest (file, import, stockage, sitemaps/RSS/Atom)
 npm run build      # build de production dans .output/chrome-mv3
 npm run zip        # archive prête à distribuer dans .output/
 npm run icons      # régénère les PNG 16/32/48/96/128 depuis assets/notybooklm-logo.svg (nom de fichier historique)
@@ -41,20 +42,20 @@ Le build de production est **entièrement local** : l'extension n'envoie aucune 
 
 ### Permissions
 
-- Permissions installées : `storage`, `tabs`, `sidePanel`, `scripting`, `activeTab`, `clipboardWrite` ; hôtes : les deux domaines NotebookLM et `www.youtube.com`.
+- Permissions installées : `alarms`, `storage`, `tabs`, `sidePanel`, `scripting`, `activeTab`, `clipboardWrite` ; hôtes : les deux domaines NotebookLM et `www.youtube.com`. `alarms` sert uniquement à relancer la file d'import si le Service Worker a été suspendu alors qu'elle était en cours.
 - `optional_host_permissions: ['https://*/*', 'http://*/*']` : **jamais accordées à l'installation**. Elles ne sont demandées que par origine, au moment où l'utilisateur clique sur « Extraire les liens » pour un sitemap ou un flux RSS/Atom. Aucune permission d'hôte supplémentaire n'est requise pour les autres fonctions.
 - La lecture des liens de la page active utilise `activeTab` (aucune permission d'hôte permanente en plus).
-- Aucune nouvelle dépendance n'a été ajoutée en Phase 1 : l'analyse XML est locale et sans bibliothèque.
+- Aucune dépendance runtime n'a été ajoutée en Phase 1. La stabilisation P0 ajoute `fast-xml-parser` en **dependency** (analyse XML robuste, embarquée dans le bundle) et `vitest` en **devDependency** (tests).
 
 ## Charger l'extension dans Chrome / Brave (mode développeur)
 
 Brave étant basé sur Chromium, la procédure est identique : `chrome://extensions` redirige vers `brave://extensions`.
 
-1. Exécuter `npm run build` (ou `npm run dev` pour un build avec rechargement automatique).
+1. Exécuter `npm run build` (production) ou `npm run dev` (watch). `web-ext` n'étant pas installé, Chrome ne s'ouvre pas automatiquement.
 2. Ouvrir `chrome://extensions` dans Chrome.
 3. Activer le **Mode développeur** (interrupteur en haut à droite).
 4. Cliquer sur **Charger l'extension non empaquetée**.
-5. Sélectionner le dossier **`.output/chrome-mv3`** du projet.
+5. Sélectionner **`.output/chrome-mv3`** en production, ou **`.output/chrome-mv3-dev`** en développement. Après un nouveau `npm run build`, cliquer sur **Recharger** dans `chrome://extensions`.
 6. Épingler l'icône : cliquer sur la casse-tête `🧩` (« Extensions »), puis sur l'épingle à côté de **NotebookLM Violet**.
 7. Ouvrir le **Side Panel** : cliquer directement sur l'icône épinglée. Le panneau s'ouvre automatiquement grâce à `setPanelBehavior({ openPanelOnActionClick: true })`. Les petits badges `✦` affichés sur NotebookLM et YouTube ouvrent également le panneau.
 
@@ -77,7 +78,7 @@ Brave étant basé sur Chromium, la procédure est identique : `chrome://extensi
 1. Dans la carte **Découvrir des liens**, saisir l'URL d'un `sitemap.xml`, d'un flux RSS ou Atom, puis cliquer sur **Extraire les liens**. L'accès au domaine est demandé uniquement pour cette origine (permission optionnelle).
 2. Ou cliquer sur **Lire les liens de la page active** : les liens `http(s)` de la page courante sont extraits via `activeTab`.
 3. Filtrer par domaine, cocher les liens souhaités (les doublons du carnet cible sont signalés), puis **Ajouter la sélection à la file**.
-4. Les sitemaps index sont suivis jusqu'à 12 fichiers ; la lecture est plafonnée à 5 Mo et 2 000 liens par import. Le texte est analysé sans `DOMParser` (indisponible dans un Service Worker MV3) ni dépendance externe.
+4. Les sitemaps index sont suivis jusqu'à 12 fichiers ; la lecture est plafonnée à 5 Mo et 2 000 liens par import. Le XML est analysé par `fast-xml-parser`, sans `DOMParser` (indisponible dans un Service Worker MV3) ; un XML invalide renvoie une erreur typée.
 
 ### Onglets
 
@@ -152,12 +153,12 @@ Brave étant basé sur Chromium, la procédure est identique : `chrome://extensi
 
 - **WXT 0.21 + `@wxt-dev/module-react`** : structure `entrypoints/` et génération automatique du manifeste.
 - **React 18** (hooks et composants fonctionnels), **TypeScript strict** (`strict`, `noUncheckedIndexedAccess`, `noUnusedLocals`), **Tailwind CSS v3**.
-- **Bibliothèques autorisées uniquement** : `zustand` (état réactif), `nanoid` (IDs), `zod` (validation des imports). `sharp` est une **devDependency** utilisée uniquement par `scripts/generate-icons.mjs`.
+- **Bibliothèques autorisées uniquement** : `zustand` (état réactif), `nanoid` (IDs), `zod` (validation des imports), `fast-xml-parser` (sitemaps/RSS/Atom). `sharp` et `vitest` sont des **devDependencies** (icônes et tests).
 - **Aucun `any`** : le bus de messages est discriminé et les réponses sont normalisées via `unknown` puis affirmées sur des types précis.
-- **Service Worker sans état durable en mémoire** : seul un garde-fou transitoire `boucleActive` évite deux boucles concurrentes ; la file, la progression et les erreurs sont dans `chrome.storage.local`. La boucle est relancée au démarrage/installation.
-- **Permissions minimales** : `storage`, `tabs`, `sidePanel`, `scripting`, `activeTab`, `clipboardWrite`. Host permissions limitées à `notebooklm.google.com`, `notebook.google.com` et `www.youtube.com`. Les hôtes arbitraires sont **optionnels** et demandés par origine uniquement pour un sitemap/flux.
+- **Service Worker sans état durable en mémoire** : seul un garde-fou transitoire `boucleActive` évite deux boucles concurrentes ; la file, la progression et les erreurs sont dans `chrome.storage.local`. La boucle est relancée au démarrage/installation, puis par une alarme `resume-queue` toutes les minutes si la file reste `running`. Un élément est durablement marqué `running` avant `ADD_SOURCE`, puis le résultat est appliqué sur une file relue depuis le stockage : une pause ou une annulation concurrente gagne toujours.
+- **Permissions minimales** : `alarms`, `storage`, `tabs`, `sidePanel`, `scripting`, `activeTab`, `clipboardWrite`. Host permissions limitées à `notebooklm.google.com`, `notebook.google.com` et `www.youtube.com`. Les hôtes arbitraires sont **optionnels** et demandés par origine uniquement pour un sitemap/flux.
 - **Réseau** : l'extension n'envoie aucune donnée à un serveur tiers. Le seul appel réseau est la lecture du sitemap/flux explicitement demandé par l'utilisateur ; la génération d'icônes se fait au build et `sharp` n'est pas embarqué.
-- **Parseur XML local** : `lib/feeds.ts` extrait les balises sans `DOMParser` (absent du Service Worker MV3) et sans dépendance supplémentaire ; garde-fous 5 Mo / 12 sitemaps / 2 000 liens.
+- **Parseur XML robuste** : `lib/feeds.ts` utilise `fast-xml-parser` (aucun `DOMParser` dans un Service Worker MV3), valide le XML avant lecture et conserve les garde-fous 5 Mo / 12 sitemaps / 2 000 liens.
 
 ## Maintenance des sélecteurs
 
@@ -183,13 +184,13 @@ Entrées ajoutées en Phase 1 : `notebookHomeList`, `notebookCards`, `notebookCa
 ## Limitations connues
 
 - Les sélecteurs de NotebookLM dépendent de l'interface de Google : une refonte peut nécessiter une mise à jour de `config/selectors.ts` (procédure ci-dessus). Chrome ne fournit pas d'API publique pour ajouter une source.
-- Le traitement est séquentiel par design ; les imports très longs peuvent nécessiter que Chrome garde le Service Worker actif. La file reprend automatiquement après un redémarrage, mais un redémarrage pendant une action en cours peut laisser un élément `en cours` : le prochain cycle le remet en attente.
+- Le traitement est séquentiel par design. La file reprend au démarrage/installation et via l'alarme `resume-queue` (1 min) si le Service Worker a été suspendu ; un élément interrompu en cours d'action reste `running` jusqu'à cette reprise ou à une pause manuelle qui le remet en attente.
 - Le nombre de vidéos extraites est plafonné par `maxScrollSteps` et un timeout de 60 s ; les playlists vivantes très longues peuvent être tronquées (signalé dans l'aperçu).
 - Chrome peut refuser `navigator.clipboard.writeText` hors geste utilisateur ou sur un contexte non sécurisé : un toast d'erreur est affiché.
 - L'injection de prompt cible l'onglet NotebookLM actif ; si la page utilise un éditeur propriétaire non standard, le sélecteur `chatInput` doit être ajusté.
 - Le mode « Remplacer » écrase la sauvegarde locale courante ; l'aperçu et la confirmation sont volontairement explicites.
 - La lecture des carnets/sources réels dépend des sélecteurs de la page d'accueil et du panneau Sources de NotebookLM : si Google modifie son DOM, ajuster `config/selectors.ts`. L'extension ouvre un onglet NotebookLM en arrière-plan si aucun n'est disponible.
-- Sitemaps/flux : limite de 5 Mo par document, 12 sitemaps imbriqués et 2 000 liens ; les flux très volumineux peuvent être tronqués. Le parseur couvre les balises usuelles (`urlset`, `sitemapindex`, `item`, `entry`, `link`, `loc`, `title`) mais pas les formats propriétaires.
+- Sitemaps/flux : limite de 5 Mo par document, 12 sitemaps imbriqués et 2 000 liens ; les flux très volumineux peuvent être tronqués. `fast-xml-parser` couvre les balises usuelles (`urlset`, `sitemapindex`, `item`, `entry`, `link`, `loc`, `title`) et les namespaces, mais un XML mal formé est rejeté avec `FEED_INVALID_XML`.
 - La récupération des liens de la page active dépend de `activeTab` : si Brave a perdu le geste utilisateur, cliquez sur l'icône de l'extension puis réessayez. Les liens déjà présents dans le carnet cible sont détectés par comparaison d'URL normalisées, pas par similarité de contenu (Phase 3).
 
 ## Arborescence du projet
@@ -230,7 +231,7 @@ Entrées ajoutées en Phase 1 : `notebookHomeList`, `notebookCards`, `notebookCa
 - **Fait** : audit complet dans `docs/STATE.md` (réel / factice / dette) et nom final « NotebookLM Violet » appliqué à l'interface, au manifeste, aux exports et au README.
 - **Fait** : schéma de rattachement de la Bibliothèque locale aux vrais carnets proposé pour la Phase 2 (lecture de la page d'accueil + migration `schemaVersion` 2).
 - **Testé** : `npm run typecheck`, `npm run build`, `npm run lint`, `npm audit` (0 vulnérabilité).
-- **Limites** : les sélecteurs initiaux ne sont pas validés sur une session Google réelle ; aucun test unitaire automatique ; la bibliothèque reste locale à ce stade.
+- **Limites à l'époque de l'audit** : sélecteurs initiaux non validés sur une session Google réelle, aucun test unitaire automatique (voir la suite P0 ci-dessous), bibliothèque encore locale.
 - **Suite** : Phase 1 — compléter l'import (sitemaps, flux, liens de page, vrai carnet cible, doublons).
 
 ### Phase 1 — compléter l'import
@@ -240,3 +241,13 @@ Entrées ajoutées en Phase 1 : `notebookHomeList`, `notebookCards`, `notebookCa
 - **Testé** : `npm run typecheck` ✅, `npm run build` ✅ (manifeste avec `optional_host_permissions`), `npm run zip` ✅, `npm run lint` ✅, `npm audit` ✅ (0 vulnérabilité).
 - **Limites** : garde-fous 5 Mo / 12 sitemaps / 2 000 liens ; doublons par URL normalisée seulement ; `activeTab` peut nécessiter un nouveau clic sur l'icône ; sélecteurs à confirmer sur une session connectée.
 - **Suite** : Phase 2 — synchronisation Bibliothèque ↔ NotebookLM réel (carnets, rôles, vue grille/tableau, création/suppression, recherche globale). En attente du feu vert.
+
+### Étape 0 — stabilisation P0
+
+- **Corrigé** : l'élément de file passe désormais `pending → running` avant `ADD_SOURCE` ; le résultat est appliqué sur une file relue depuis le stockage, donc une pause/annulation concurrente est préservée (`lib/queue.ts`, `lib/importer.ts`).
+- **Corrigé** : permission `alarms` + alarme `resume-queue` (1 min) pour relancer la boucle si le Service Worker a été suspendu alors que la file était `running` (`wxt.config.ts`, `entrypoints/background.ts`).
+- **Corrigé** : `OPEN_NOTEBOOK_TAB` valide l'URL avec `estUrlNotebook()` et renvoie `INVALID_NOTEBOOK_URL` sinon.
+- **Corrigé** : remplacement du parseur XML regex par `fast-xml-parser`, avec validation et erreur typée `FEED_INVALID_XML` ; les garde-fous 5 Mo / 12 sitemaps / 2 000 liens sont conservés.
+- **Corrigé** : le content script NotebookLM respecte le `settings.timeoutMs` de l'utilisateur (repli sur 15 s).
+- **Testé** : suite Vitest de 38 tests (`npm test`) couvrant la file, l'import, la migration Zod et le parsing sitemap/RSS/Atom ; `npm run typecheck`, `npm run lint`, `npm run build` verts.
+- **Suite** : Phase 2 uniquement après validation explicite.

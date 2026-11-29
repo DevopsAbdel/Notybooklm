@@ -10,6 +10,7 @@ import { t } from '~/lib/i18n';
 import { listerCarnetsReels, listerSourcesCarnet } from '~/lib/notebooks';
 import { extraireLiensPage } from '~/lib/page-links';
 import { chargerDonnees, chargerFile } from '~/lib/storage';
+import { estUrlNotebook } from '~/lib/urls';
 import { extraireDepuisOnglet } from '~/lib/youtube';
 import {
   listerOnglets,
@@ -77,6 +78,9 @@ async function traiter(message: BackgroundRequest): Promise<BusResult<unknown>> 
       return ok(await listerOngletsNotebook());
 
     case 'OPEN_NOTEBOOK_TAB': {
+      if (!estUrlNotebook(message.url)) {
+        return fail('INVALID_NOTEBOOK_URL', t.errors.invalidNotebookUrl);
+      }
       const tab = await chrome.tabs.create({ url: message.url });
       return ok(tabVersInfo(tab));
     }
@@ -100,10 +104,24 @@ export default defineBackground(() => {
     void demarrerBoucle().catch((erreur: unknown) =>
       console.error('[NotebookLM Violet] file d’attente:', erreur),
     );
+    // Alarme de reprise : un Service Worker MV3 peut être suspendu alors que la file
+    // est encore `running`. L'appel remplace toute alarme du même nom.
+    chrome.alarms.create('resume-queue', { periodInMinutes: 1 });
   }
 
   chrome.runtime.onInstalled.addListener(initialiser);
   chrome.runtime.onStartup.addListener(initialiser);
+
+  chrome.alarms.onAlarm.addListener((alarme) => {
+    if (alarme.name !== 'resume-queue') return;
+    void (async () => {
+      const file = await chargerFile();
+      if (file.status !== 'running') return;
+      await demarrerBoucle();
+    })().catch((erreur: unknown) =>
+      console.error('[NotebookLM Violet] reprise de la file:', erreur),
+    );
+  });
 
   chrome.runtime.onMessage.addListener(
     (message: unknown, sender: chrome.runtime.MessageSender, sendResponse: (response: BusResult<unknown>) => void) => {

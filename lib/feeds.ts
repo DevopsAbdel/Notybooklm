@@ -1,8 +1,10 @@
 /**
  * Lecture de sitemaps XML et de flux RSS/Atom depuis le Service Worker.
- * Aucun DOM n'est utilisé : le XML est analysé par un petit extractor de balises,
- * car DOMParser n'existe pas dans un Service Worker MV3.
+ * Le XML est analysé par fast-xml-parser : aucun DOM n'est utilisé, car
+ * DOMParser n'existe pas dans un Service Worker MV3.
  */
+import { XMLParser, XMLValidator } from 'fast-xml-parser';
+
 import { ExtensionError, enErreurBus } from './errors';
 import { t } from './i18n';
 import { possedeAccesHote } from './permissions';
@@ -19,44 +21,79 @@ const LIMITE_OCTETS = 5 * 1024 * 1024;
 const MAX_SITEMAPS = 12;
 const MAX_LIENS = 2_000;
 const TIMEOUT_MS = 12_000;
+const PROFONDEUR_MAX = 4;
 
-const nomAvecPrefixe = (nom: string): string => `(?:[a-z0-9]+:)?${nom}`;
+const analyseur = new XMLParser({
+  ignoreAttributes: false,
+  attributeNamePrefix: '@_',
+  textNodeName: '#text',
+  parseTagValue: false,
+  parseAttributeValue: false,
+  trimValues: true,
+  removeNSPrefix: true,
+});
 
-function decoderEntites(texte: string): string {
-  return texte
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&#x([0-9a-f]+);/gi, (_tout, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_tout, decimal: string) => String.fromCodePoint(Number(decimal)))
-    .replace(/&amp;/g, '&')
-    .trim();
+function estObjet(valeur: unknown): valeur is Record<string, unknown> {
+  return typeof valeur === 'object' && valeur !== null && !Array.isArray(valeur);
 }
 
-function extraireSections(xml: string, nom: string): string[] {
-  const motif = nomAvecPrefixe(nom);
-  const regex = new RegExp(`<${motif}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${motif}>`, 'gi');
-  return Array.from(xml.matchAll(regex)).map((correspondance) => correspondance[1] ?? '');
+function enTableau(valeur: unknown): unknown[] {
+  if (valeur === undefined || valeur === null) return [];
+  return Array.isArray(valeur) ? valeur : [valeur];
 }
 
-function texteEnfant(section: string, nom: string): string {
-  const motif = nomAvecPrefixe(nom);
-  const regex = new RegExp(`<${motif}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${motif}>`, 'i');
-  const contenu = section.match(regex)?.[1];
-  return contenu ? decoderEntites(contenu) : '';
+function texteNoeud(valeur: unknown): string {
+  if (typeof valeur === 'string') return valeur.trim();
+  if (typeof valeur === 'number' || typeof valeur === 'boolean') return String(valeur);
+  if (Array.isArray(valeur)) {
+    return valeur
+      .map((element) => texteNoeud(element))
+      .filter(Boolean)
+      .join(' ')
+      .trim();
+  }
+  if (estObjet(valeur)) {
+    for (const cle of ['#text', '#cdata']) {
+      const enfant = valeur[cle];
+      if (enfant !== undefined) return texteNoeud(enfant);
+    }
+  }
+  return '';
 }
 
-function attributsBalises(xml: string, nom: string): string[] {
-  const motif = nomAvecPrefixe(nom);
-  const regex = new RegExp(`<${motif}(?:\\s([^>]*))?/?>`, 'gi');
-  return Array.from(xml.matchAll(regex)).map((correspondance) => correspondance[1] ?? '');
+function recuperer(objet: unknown, nom: string): unknown {
+  if (!estObjet(objet)) return undefined;
+  const cible = nom.toLocaleLowerCase();
+  for (const [cle, valeur] of Object.entries(objet)) {
+    if (cle.toLocaleLowerCase() === cible) return valeur;
+  }
+  return undefined;
 }
 
-function valeurAttribut(attributs: string, nom: string): string {
-  const correspondance = attributs.match(new RegExp(`\\b${nom}\\s*=\\s*(["'])(.*?)\\1`, 'i'));
-  return correspondance?.[2] ? decoderEntites(correspondance[2]) : '';
+function collecterNoeuds(valeur: unknown, nom: string, profondeur = 0): unknown[] {
+  if (profondeur > PROFONDEUR_MAX) return [];
+  if (Array.isArray(valeur)) {
+    return valeur.flatMap((element) => collecterNoeuds(element, nom, profondeur));
+  }
+  if (!estObjet(valeur)) return [];
+
+  const resultats: unknown[] = [];
+  for (const [cle, enfant] of Object.entries(valeur)) {
+    if (cle.toLocaleLowerCase() === nom.toLocaleLowerCase()) {
+      resultats.push(...enTableau(enfant));
+    } else {
+      resultats.push(...collecterNoeuds(enfant, nom, profondeur + 1));
+    }
+  }
+  return resultats;
+}
+
+function analyserXml(xml: string): unknown {
+  const validation = XMLValidator.validate(xml);
+  if (validation !== true) {
+    throw new ExtensionError('FEED_INVALID_XML', t.errors.feedInvalidXml);
+  }
+  return analyseur.parse(xml);
 }
 
 function resoudre(href: string, base: string): string | null {
@@ -99,6 +136,24 @@ async function lireXml(url: string): Promise<string> {
   }
 }
 
+function hrefDepuisSection(section: unknown, base: string): string | null {
+  for (const lien of collecterNoeuds(section, 'link')) {
+    if (typeof lien === 'string') {
+      const href = resoudre(lien, base);
+      if (href) return href;
+      continue;
+    }
+    if (estObjet(lien)) {
+      const rel = texteNoeud(recuperer(lien, '@_rel')).toLocaleLowerCase();
+      if (rel === 'self') continue;
+      const brut = texteNoeud(recuperer(lien, '@_href')) || texteNoeud(lien);
+      const href = resoudre(brut, base);
+      if (href) return href;
+    }
+  }
+  return null;
+}
+
 async function collecter(
   url: string,
   profondeur: number,
@@ -107,50 +162,46 @@ async function collecter(
   if (profondeur > MAX_SITEMAPS || vus.has(cleUrl(url))) return [];
   vus.add(cleUrl(url));
 
-  const xml = await lireXml(url);
-  const estSitemap =
-    /<(?:[a-z0-9]+:)?urlset\b/i.test(xml) || /<(?:[a-z0-9]+:)?sitemapindex\b/i.test(xml);
+  const racine = analyserXml(await lireXml(url));
+  const estIndex = collecterNoeuds(racine, 'sitemapindex').length > 0;
+  const estSitemap = estIndex || collecterNoeuds(racine, 'urlset').length > 0;
+
+  if (estIndex) {
+    const enfants = collecterNoeuds(racine, 'sitemap')
+      .map((noeud) => texteNoeud(recuperer(noeud, 'loc')))
+      .map((href) => resoudre(href, url))
+      .filter((enfant): enfant is string => enfant !== null);
+    const resultats: LienBrut[] = [];
+    for (const enfant of enfants.slice(0, MAX_SITEMAPS)) {
+      resultats.push(...(await collecter(enfant, profondeur + 1, vus)));
+    }
+    return resultats;
+  }
 
   if (estSitemap) {
-    const sectionsSitemap = extraireSections(xml, 'sitemap');
-    if (sectionsSitemap.length > 0 || /<(?:[a-z0-9]+:)?sitemapindex\b/i.test(xml)) {
-      const enfants = sectionsSitemap
-        .map((section) => texteEnfant(section, 'loc'))
-        .map((href) => resoudre(href, url))
-        .filter((enfant): enfant is string => enfant !== null);
-      const resultats: LienBrut[] = [];
-      for (const enfant of enfants.slice(0, MAX_SITEMAPS)) {
-        resultats.push(...(await collecter(enfant, profondeur + 1, vus)));
-      }
-      return resultats;
-    }
-
     const bruts: LienBrut[] = [];
-    for (const section of extraireSections(xml, 'url')) {
-      const urlLien = resoudre(texteEnfant(section, 'loc'), url);
-      if (urlLien) {
-        bruts.push({ url: urlLien, title: texteEnfant(section, 'title'), origin: 'sitemap' });
-      }
+    for (const noeud of collecterNoeuds(racine, 'url')) {
+      const urlLien = resoudre(texteNoeud(recuperer(noeud, 'loc')), url);
+      if (!urlLien) continue;
+      bruts.push({
+        url: urlLien,
+        title: texteNoeud(recuperer(noeud, 'title')),
+        origin: 'sitemap',
+      });
     }
     return bruts;
   }
 
-  const sections = [...extraireSections(xml, 'item'), ...extraireSections(xml, 'entry')];
+  const sections = [...collecterNoeuds(racine, 'item'), ...collecterNoeuds(racine, 'entry')];
   const bruts: LienBrut[] = [];
   for (const section of sections) {
-    const titre = texteEnfant(section, 'title');
-    let href = texteEnfant(section, 'link');
-
-    if (!href) {
-      for (const attributs of attributsBalises(section, 'link')) {
-        if (valeurAttribut(attributs, 'rel').toLocaleLowerCase() === 'self') continue;
-        href = valeurAttribut(attributs, 'href');
-        if (href) break;
-      }
-    }
-
-    const urlLien = resoudre(href, url);
-    if (urlLien) bruts.push({ url: urlLien, title: titre, origin: 'feed' });
+    const urlLien = hrefDepuisSection(section, url);
+    if (!urlLien) continue;
+    bruts.push({
+      url: urlLien,
+      title: texteNoeud(recuperer(section, 'title')),
+      origin: 'feed',
+    });
   }
   return bruts;
 }

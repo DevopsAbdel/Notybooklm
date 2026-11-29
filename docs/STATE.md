@@ -7,7 +7,7 @@ Le nom final retenu est **NotebookLM Violet** (anciennement « NotybookLM Violet
 
 - **Structure WXT 0.21 + React 18 + TypeScript strict** : `entrypoints/`, manifeste MV3 généré, `@wxt-dev/module-react`, Tailwind v3. `npm run typecheck`, `npm run build`, `npm run zip`, `npm run lint` passent sans erreur ; `npm audit` ne signale plus aucune vulnérabilité après la mise à jour de `zod` 4.6.7 et `sharp` 0.35.5.
 - **Side panel à 6 onglets** (Import, Onglets, YouTube, Bibliothèque, Prompts, Paramètres) avec navigation clavier et thème violet sombre (tokens dans `tailwind.config.js` et `assets/styles/global.css`).
-- **File d’attente persistée** dans `chrome.storage.local` : ajout, pause/reprise/annulation (globale et par élément), retry avec backoff + jitter, timeout, journal exportable, relance automatique au réveil du Service Worker. Aucune boucle parallèle : tout passe par `lib/importer.ts` → `lib/queue.ts`.
+- **File d’attente persistée** dans `chrome.storage.local` : ajout, pause/reprise/annulation (globale et par élément), retry avec backoff + jitter, timeout, journal exportable, relance au démarrage/installation et via l’alarme `resume-queue`. Aucune boucle parallèle : tout passe par `lib/importer.ts` → `lib/queue.ts`.
 - **Content scripts** NotebookLM et YouTube isolés dans un Shadow Root via `createShadowRootUi` (`cssInjectionMode: 'ui'`). Ajout de source, injection de prompt, extraction de playlist YouTube avec défilement borné.
 - **Sélecteurs centralisés** dans `config/selectors.ts` avec alternatives et mini-syntaxe texte (`text=`, `text~=`, `text^=`) ; erreurs nommant la clé du sélecteur via `SelectorError`.
 - **Bus de messages typé** (`types/messages.ts`) entre side panel, background et content scripts, avec normalisation des réponses `BusResult` — aucun `any`.
@@ -24,12 +24,12 @@ Le nom final retenu est **NotebookLM Violet** (anciennement « NotybookLM Violet
 - L’option **« Générer aussi »** n’existe pas encore (réservée à la Phase 5).
 - Les Studio, la visionneuse, les exports avancés, les thèmes clair/système, les multi-comptes et les raccourcis `/prompts` ne sont pas implémentés.
 - Les sélecteurs sont des **hypothèses raisonnables** (`aria-label`, `data-test-id`, textes FR/EN) mais n’ont pas été validés sur une session NotebookLM réelle connectée : ils devront être ajustés dans `config/selectors.ts` selon la procédure du README.
-- Aucun test automatisé hors typecheck/build/lint : les migrations de schéma et le comportement des content scripts ne sont pas couverts par des tests unitaires.
+- Aucun test automatisé hors typecheck/build/lint **à l’époque de cet audit** : les migrations de schéma et le comportement des content scripts n’étaient pas couverts (voir la section « Stabilisation P0 » pour l’état actuel).
 
 ## Dette technique
 
 - `SCHEMA_VERSION = 1` : toute nouvelle donnée stockée exigera une version 2 et une migration Zod (le mécanisme existe déjà dans `migrerDonnees`).
-- `boucleActive` est un garde-fou **en mémoire** dans le Service Worker : la file est durable, mais le garde-fou ne l’est pas. Un élément interrompu au milieu d’une action peut rester `running` jusqu’au cycle suivant.
+- `boucleActive` est un garde-fou **en mémoire** dans le Service Worker : la file est durable, mais le garde-fou ne l’est pas. Un élément interrompu au milieu d’une action reste `running` jusqu’à la reprise (`onStartup`, action de file ou alarme `resume-queue`), ou jusqu’à une pause manuelle qui le remet en `pending`.
 - `activeTabId` n’est pas révalidé à chaque cycle si l’onglet change de carnet ; le file retombe en pause avec `NO_NOTEBOOK_TAB` et doit être reprise manuellement.
 - `z.string().url()` est déprécié dans Zod 4 (toujours fonctionnel). À remplacer progressivement par `z.url()` lors d’une prochaine passe de nettoyage.
 - Le bundle a grandi avec Zod 4 (~624 kB non compressé) : acceptable pour une extension locale, mais à surveiller.
@@ -54,3 +54,36 @@ Le nom final retenu est **NotebookLM Violet** (anciennement « NotybookLM Violet
 - Les points « carnet cible = onglet », « aucune lecture des sources » et « pas de sitemap/RSS/liens de page » ci-dessus sont **corrigés** : la Phase 1 lit les vrais carnets et leurs sources, propose un sélecteur de carnet réel et importe sitemaps/RSS/Atom/liens de page via la file existante.
 - Ces lectures restent **transitoires** : aucun carnet ni source réelle n’est écrit dans `chrome.storage.local`, donc `SCHEMA_VERSION` reste à **1**. Le rattachement durable de la Bibliothèque (points 4 à 6 de la proposition) reste la Phase 2.
 - La Bibliothèque elle-même reste locale et indépendante : seules les cibles d’import et la détection de doublons utilisent les données réelles lues dans la page.
+
+## Stabilisation P0 (Étape 0 — 29/11/2026)
+
+### Corrections livrées
+
+| Risque | Correction | Fichiers |
+| :--- | :--- | :--- |
+| **R1** — résultat d’import ignoré | Nouvelle transition pure `marquerElementEnCours()` ; l’élément est sauvegardé `running` avec `currentId` avant l’envoi de `ADD_SOURCE`. Après l’appel, la file est **relue depuis le stockage** avant `appliquerResultat()` : une pause ou une annulation concurrente gagne sur le résultat. | `lib/queue.ts`, `lib/importer.ts` |
+| **R2** — Service Worker suspendu | Permission `alarms` et alarme `resume-queue` (1 min) ; le listener ne relance `demarrerBoucle()` que si la file est toujours `running`. `onInstalled` / `onStartup` restent en place. | `wxt.config.ts`, `entrypoints/background.ts` |
+| **R4** — URL arbitraire | `OPEN_NOTEBOOK_TAB` valide l’URL avec `estUrlNotebook()` et répond `INVALID_NOTEBOOK_URL` sinon ; nouveau libellé i18n dédié. | `entrypoints/background.ts`, `lib/i18n.ts`, `lib/urls.ts` |
+| **R3** — parseur XML fragile | Remplacement de l’extractor regex par `fast-xml-parser` avec `XMLValidator`, namespaces nettoyés, CDATA conservé. Gardes-fous inchangés : 5 Mo, 12 sitemaps, 2 000 liens, 12 s. Nouvelle erreur typée `FEED_INVALID_XML`. | `lib/feeds.ts`, `lib/i18n.ts`, `package.json` |
+| **R16** — timeout ignoré | Le content script NotebookLM lit `settings.timeoutMs` dans `chrome.storage.local` (bornes 1 000–120 000 ms, repli sur 15 s) au lieu de la constante statique. | `entrypoints/notebooklm.content/index.ts` |
+| **R5** — absence de tests | Vitest installé, script `test`, 4 fichiers de tests / **38 tests** : machine à états et backoff, annulation concurrente, migration Zod, sitemap index/RSS/Atom/cas limites. | `package.json`, `vitest.config.mjs`, `tests/*.test.ts` |
+| Documentation | Chemin dev corrigé, permissions et dépendances mises à jour, journal des phases complété. | `README.md`, `docs/STATE.md` |
+
+### État des risques après P0
+
+- **Résolus** : R1, R2, R3, R4, R16 ; R5 est partiellement traité (tests locaux présents, aucun CI).
+- **Non traités volontairement (hors périmètre P0)** : R6 (centralisation des écritures côté Service Worker), R7 (permissions d’hôte optionnelles larges), R8/R9 (schéma strict et file corrompue réinitialisée), R10 (sélecteurs à repli générique), R11 (`m.youtube.com` détecté mais sans content script), R12 (quota `chrome.storage.local`), R13 (événements DOM non approuvés), R14 (listes non virtualisées), R15 (i18n incomplète), R17 (validation runtime du bus légère).
+- `generateAlso` reste accepté et inactif jusqu’à la Phase 5 ; la Bibliothèque reste un miroir local (Phase 2 non démarrée).
+
+### Validations exécutées
+
+```text
+npm test            ✅ 4 fichiers, 38 tests
+npm run typecheck   ✅ 0 erreur
+npm run lint        ✅ 0 erreur
+npm run build       ✅ WXT 0.21.5 / Vite 8.4.0
+```
+
+### Prochaine étape
+
+Phase 2 uniquement après validation explicite : rattachement durable de la Bibliothèque aux vrais carnets (`notebookId`, `role`, `syncedAt`, `schemaVersion: 2`), sans toucher aux clés de stockage historiques.

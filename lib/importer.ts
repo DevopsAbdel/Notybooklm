@@ -8,6 +8,7 @@ import {
   annulerTous,
   elementParId,
   journalFile,
+  marquerElementEnCours,
   mettreEnPause,
   nettoyerTermines,
   prochainDelai,
@@ -31,7 +32,7 @@ function attendre(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function delaiBackoff(tentatives: number, reglages: Settings): number {
+export function delaiBackoff(tentatives: number, reglages: Settings): number {
   const exponentiel = reglages.importDelayMs * 2 ** Math.max(0, tentatives - 1);
   const jitter = Math.floor(Math.random() * (reglages.jitterMs + 1));
   return Math.min(60_000, exponentiel + jitter);
@@ -69,7 +70,7 @@ async function traiterElement(
   }
 }
 
-function appliquerResultat(
+export function appliquerResultat(
   file: ImportQueue,
   id: string,
   resultat: BusResult<{ url: string }>,
@@ -183,10 +184,15 @@ export async function demarrerBoucle(): Promise<void> {
         tabId = trouve.tabId;
       }
 
-      await sauvegarderFile({ ...file, currentId: suivant.id, activeTabId: tabId });
+      // L'élément doit être running avant l'appel : appliquerResultat l'exige, et une
+      // pause/annulation concurrente doit pouvoir écraser ce statut durablement.
+      const enCours = marquerElementEnCours(file, suivant.id);
+      await sauvegarderFile({ ...enCours, currentId: suivant.id, activeTabId: tabId });
       const reglages = (await chargerDonnees()).settings;
       const resultat = await traiterElement(suivant, tabId, reglages);
 
+      // Rechargement systématique : une pause ou une annulation survenue pendant ADD_SOURCE
+      // est déjà écrite dans le storage et doit gagner sur le résultat de l'action.
       let apres = await chargerFile();
       if (apres.status !== 'running') break;
       apres = appliquerResultat(apres, suivant.id, resultat, reglages);
