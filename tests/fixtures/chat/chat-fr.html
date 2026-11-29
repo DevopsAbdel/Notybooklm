@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr">
+  <body>
+    <div data-test-id="chat-history" role="log">
+      <div data-test-id="chat-turn" data-turn-id="t1">
+        <div data-test-id="user-message"><p>Quelles sont les conclusions ?</p></div>
+        <div data-test-id="assistant-message">
+          <p>Le document indique une hausse.</p>
+          <h2>Détails</h2>
+          <table>
+            <thead><tr><th>Période</th><th>Valeur</th></tr></thead>
+            <tbody><tr><td>T1</td><td>12</td></tr></tbody>
+          </table>
+          <pre><code class="language-ts">const hausse = 12;</code></pre>
+          <script type="math/tex; mode=display">E = mc^2</script>
+          <button data-test-id="chat-citation" aria-label="Rapport annuel">
+            <a href="/source/src-1">Rapport annuel</a>
+          </button>
+        </div>
+      </div>
+      <div data-test-id="chat-turn" data-turn-id="t2">
+        <div data-test-id="user-message"><p>Deuxième question ?</p></div>
+        <div data-test-id="assistant-message"><p>Réponse courte.</p></div>
+      </div>
+    </div>
+  </body>
+</html>

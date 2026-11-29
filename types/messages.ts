@@ -6,6 +6,7 @@ import { t } from '~/lib/i18n';
 
 import type {
   AppData,
+  ChatTour,
   DiscoveredLink,
   FiltresRecherche,
   ImportQueue,
@@ -140,7 +141,8 @@ export type ContentRequest =
   | { type: 'CONTENT_INJECT_PROMPT'; text: string }
   | { type: 'CONTENT_EXTRACT_PLAYLIST' }
   | { type: 'CONTENT_LIST_NOTEBOOKS' }
-  | { type: 'CONTENT_LIST_SOURCES' };
+  | { type: 'CONTENT_LIST_SOURCES' }
+  | { type: 'CONTENT_EXTRACT_CHAT' };
 
 export interface ContentResponseMap {
   CONTENT_PING: { pong: true; script: 'notebooklm' | 'youtube' };
@@ -149,6 +151,7 @@ export interface ContentResponseMap {
   CONTENT_EXTRACT_PLAYLIST: PlaylistExtraction;
   CONTENT_LIST_NOTEBOOKS: ListeCarnetsResultat;
   CONTENT_LIST_SOURCES: SourceRef[];
+  CONTENT_EXTRACT_CHAT: ChatTour[];
 }
 
 export type ContentType = ContentRequest['type'];

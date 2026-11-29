@@ -151,6 +151,82 @@ export const SELECTEURS = {
     role: 'Conteneur principal d’un carnet chargé',
     selectors: ['[data-test-id="notebook-page"]', 'main', 'body'],
   },
+  /** NotebookLM — fil de discussion du carnet (lecture seule). */
+  chatHistory: {
+    page: 'notebooklm',
+    role: 'Fil de discussion du carnet',
+    selectors: [
+      '[data-test-id="chat-history"]',
+      '[data-test-id="chat-messages"]',
+      '[role="log"]',
+      '[aria-label*="conversation" i]',
+      '[aria-label*="discussion" i]',
+    ],
+  },
+  /** NotebookLM — paire question/réponse, quand le fil est regroupé. */
+  chatTurns: {
+    page: 'notebooklm',
+    role: 'Tour question/réponse du fil',
+    selectors: [
+      '[data-test-id="chat-turn"]',
+      '[data-test-id="chat-message-pair"]',
+      '[data-turn-id]',
+      '[role="listitem"]:has([data-test-id="user-message"])',
+    ],
+  },
+  /** NotebookLM — question de l’utilisateur (FR/EN). */
+  chatQuestion: {
+    page: 'notebooklm',
+    role: 'Question de l’utilisateur dans le fil',
+    selectors: [
+      '[data-test-id="user-message"]',
+      '[data-test-id="chat-question"]',
+      '[data-author="user"]',
+      '[aria-label*="question" i]',
+      '[aria-label*="Votre message" i]',
+      '[aria-label*="Your message" i]',
+    ],
+  },
+  /** NotebookLM — texte utile d’une question, sans le libellé du badge. */
+  chatQuestionText: {
+    page: 'notebooklm',
+    role: 'Texte d’une question du fil',
+    selectors: [
+      '[data-test-id="question-text"]',
+      '[aria-label*="question text" i]',
+      'p',
+    ],
+  },
+  /** NotebookLM — réponse de l’assistant (FR/EN). */
+  chatAnswer: {
+    page: 'notebooklm',
+    role: 'Réponse de l’assistant dans le fil',
+    selectors: [
+      '[data-test-id="assistant-message"]',
+      '[data-test-id="chat-answer"]',
+      '[data-author="assistant"]',
+      '[aria-label*="answer" i]',
+      '[aria-label*="response" i]',
+      '[aria-label*="réponse" i]',
+    ],
+  },
+  /** NotebookLM — source citée sous une réponse (FR/EN). */
+  chatCitations: {
+    page: 'notebooklm',
+    role: 'Source citée dans une réponse',
+    selectors: [
+      '[data-test-id="chat-citation"]',
+      '[data-test-id="citation"]',
+      '[aria-label*="source" i]',
+      'a[href*="/source/"]',
+    ],
+  },
+  /** NotebookLM — lien canonique d’une citation. */
+  chatCitationLink: {
+    page: 'notebooklm',
+    role: 'Lien d’une source citée',
+    selectors: ['a[href]', '[role="link"][href]'],
+  },
   /** YouTube — éléments d'une liste de vidéos de playlist. */
   playlistItems: {
     page: 'youtube',

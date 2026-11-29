@@ -3,6 +3,7 @@ import '~/assets/styles/global.css';
 import { SELECTEURS } from '~/config/selectors';
 import { DOMAINES_NOTEBOOKLM, MATCHES_NOTEBOOKLM } from '~/lib/constants';
 import { COMPTE_LOCAL, DONNEES_KEY, PARAMETRES_DEFAUT } from '~/lib/defaults';
+import { extraireChat } from '~/lib/chat-extract';
 import { cleUrl } from '~/lib/discovered';
 import {
   clickSafely,
@@ -22,7 +23,14 @@ import { estUrlNotebook, identifiantVideoYouTube, normaliserUrl, optionSource } 
 import { fail, isContentRequest, ok, sendToBackground } from '~/types/messages';
 import type { BusResult, ContentRequest } from '~/types/messages';
 
-import type { ListeCarnetsResultat, NotebookRole, RealNotebook, SessionNotebook, SourceRef } from '~/types/models';
+import type {
+  ChatTour,
+  ListeCarnetsResultat,
+  NotebookRole,
+  RealNotebook,
+  SessionNotebook,
+  SourceRef,
+} from '~/types/models';
 
 function estObjet(valeur: unknown): valeur is Record<string, unknown> {
   return typeof valeur === 'object' && valeur !== null && !Array.isArray(valeur);
@@ -350,6 +358,22 @@ async function listerSources(): Promise<BusResult<SourceRef[]>> {
   }
 }
 
+/** Lecture du fil : aucun clic, aucune écriture, aucun appel réseau. */
+async function extraireChatDuFil(): Promise<BusResult<ChatTour[]>> {
+  const delai = await delaiAttente();
+  try {
+    try {
+      await waitForElement('chatHistory', Math.min(delai, 3_000));
+    } catch {
+      // Fil vide ou structure non standard : on tente quand même l'extraction.
+    }
+    return ok(extraireChat(document, window.location.href));
+  } catch (erreur) {
+    const normalisee = enErreurBus(erreur);
+    return fail(normalisee.code, normalisee.message);
+  }
+}
+
 async function traiter(message: ContentRequest): Promise<BusResult<unknown>> {
   switch (message.type) {
     case 'CONTENT_PING':
@@ -362,6 +386,8 @@ async function traiter(message: ContentRequest): Promise<BusResult<unknown>> {
       return listerCarnets();
     case 'CONTENT_LIST_SOURCES':
       return listerSources();
+    case 'CONTENT_EXTRACT_CHAT':
+      return extraireChatDuFil();
     case 'CONTENT_EXTRACT_PLAYLIST':
       return fail('WRONG_SCRIPT', t.errors.wrongScript);
     default:
