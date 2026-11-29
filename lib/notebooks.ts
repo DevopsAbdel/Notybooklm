@@ -1,12 +1,15 @@
 /** Lecture des carnets réels et de leurs sources via le content script NotebookLM. */
+import { nanoid } from 'nanoid';
+
 import { cleUrl } from './discovered';
 import { enErreurBus } from './errors';
 import { t } from './i18n';
 import { avecTimeout, verifierScript } from './scripts';
 import { listerOngletsNotebook, tabVersInfo } from './tabs';
+import { modifierDonneesAtomiquement } from './storage';
 import { estUrlNotebook, normaliserUrl } from './urls';
 
-import { fail, sendToTab } from '~/types/messages';
+import { fail, ok, sendToTab } from '~/types/messages';
 import type { BusResult } from '~/types/messages';
 
 import type { RealNotebook, SourceRef } from '~/types/models';
@@ -81,6 +84,61 @@ export async function listerCarnetsReels(openIfMissing = false): Promise<BusResu
   } catch (erreur) {
     return erreurBus(erreur);
   }
+}
+
+/**
+ * Rattache durablement les carnets réels à la Bibliothèque locale (schéma v2).
+ * Les fiches saisies à la main et leurs tags/dossiers sont conservées telles quelles.
+ */
+export async function synchroniserCarnetsReels(
+  openIfMissing = false,
+): Promise<BusResult<{ added: number; updated: number; total: number }>> {
+  const lecture = await listerCarnetsReels(openIfMissing);
+  if (!lecture.ok) return lecture;
+
+  const maintenant = Date.now();
+  let added = 0;
+  let updated = 0;
+
+  const donnees = await modifierDonneesAtomiquement((brouillon) => {
+    for (const reel of lecture.data) {
+      const cle = cleUrl(reel.url);
+      const existant = brouillon.notebooks.find(
+        (fiche) =>
+          (fiche.notebookId !== null && fiche.notebookId === reel.id) ||
+          cleUrl(fiche.url) === cle,
+      );
+
+      if (existant) {
+        existant.notebookId = reel.id;
+        existant.title = reel.title;
+        existant.url = reel.url;
+        existant.role = reel.role;
+        existant.syncedAt = maintenant;
+        existant.accountKey = reel.accountKey;
+        existant.updatedAt = maintenant;
+        updated += 1;
+      } else {
+        brouillon.notebooks.push({
+          id: nanoid(),
+          title: reel.title,
+          url: reel.url,
+          folderId: null,
+          tagIds: [],
+          notes: '',
+          notebookId: reel.id,
+          role: reel.role,
+          syncedAt: maintenant,
+          accountKey: reel.accountKey,
+          createdAt: maintenant,
+          updatedAt: maintenant,
+        });
+        added += 1;
+      }
+    }
+  });
+
+  return ok({ added, updated, total: donnees.notebooks.length });
 }
 
 /** Liste les sources déjà présentes dans un carnet réel. */

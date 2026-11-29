@@ -7,7 +7,11 @@ import {
 import { injecterPromptDansOnglet } from '~/lib/inject';
 import { extraireLiensFlux } from '~/lib/feeds';
 import { t } from '~/lib/i18n';
-import { listerCarnetsReels, listerSourcesCarnet } from '~/lib/notebooks';
+import {
+  listerCarnetsReels,
+  listerSourcesCarnet,
+  synchroniserCarnetsReels,
+} from '~/lib/notebooks';
 import { extraireLiensPage } from '~/lib/page-links';
 import { chargerDonnees, chargerFile } from '~/lib/storage';
 import { estUrlNotebook } from '~/lib/urls';
@@ -33,6 +37,11 @@ async function traiter(message: BackgroundRequest): Promise<BusResult<unknown>> 
     case 'OPEN_SIDE_PANEL':
       return fail('NOT_IMPLEMENTED', 'Ouverture gérée directement par le listener.');
 
+    case 'OPEN_DASHBOARD': {
+      const tab = await chrome.tabs.create({ url: chrome.runtime.getURL('dashboard.html') });
+      return ok(tabVersInfo(tab));
+    }
+
     case 'GET_QUEUE':
       return ok(await chargerFile());
 
@@ -41,6 +50,9 @@ async function traiter(message: BackgroundRequest): Promise<BusResult<unknown>> 
 
     case 'LIST_REAL_NOTEBOOKS':
       return listerCarnetsReels(message.openIfMissing === true);
+
+    case 'SYNC_REAL_NOTEBOOKS':
+      return synchroniserCarnetsReels(message.openIfMissing === true);
 
     case 'LIST_NOTEBOOK_SOURCES':
       return listerSourcesCarnet(message.notebookUrl);

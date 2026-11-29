@@ -13,6 +13,7 @@ import {
   chargerFile,
   creerFileVide,
   migrerDonnees,
+  modifierDonneesAtomiquement,
   sauvegarderDonnees,
   sauvegarderFile,
 } from '~/lib/storage';
@@ -48,7 +49,7 @@ afterEach(() => {
 });
 
 describe('lib/storage — migration Zod', () => {
-  it('laisse intact un schéma v1 valide', () => {
+  it('laisse intact un schéma v2 valide', () => {
     const donnees = creerDonneesInitiales();
 
     const resultat = migrerDonnees(donnees);
@@ -76,9 +77,15 @@ describe('lib/storage — migration Zod', () => {
     expect(resultat.data.tags[0]?.color).toBe('#8B5CF6');
     expect(resultat.data.notebooks[0]?.tagIds).toEqual([]);
     expect(resultat.data.notebooks[0]?.notes).toBe('');
+    expect(resultat.data.notebooks[0]?.notebookId).toBeNull();
+    expect(resultat.data.notebooks[0]?.role).toBe('unknown');
+    expect(resultat.data.notebooks[0]?.syncedAt).toBeNull();
+    expect(resultat.data.notebooks[0]?.accountKey).toBe('default');
     expect(resultat.data.prompts[0]?.favorite).toBe(false);
     expect(resultat.data.settings).toEqual({ ...PARAMETRES_DEFAUT, importDelayMs: 500 });
-    expect(resultat.avertissements[0]).toContain('Schéma 0 migré vers la version 1.');
+    expect(resultat.avertissements[0]).toContain(
+      `Schéma 0 migré vers la version ${SCHEMA_VERSION}.`,
+    );
   });
 
   it('supprime les champs inconnus acceptés par le schéma souple', () => {
@@ -88,6 +95,45 @@ describe('lib/storage — migration Zod', () => {
 
     expect(resultat.migrated).toBe(true);
     expect(resultat.data).not.toHaveProperty('ancienChamp');
+  });
+
+  it('migre un carnet v1 vers la forme v2 sans perte', () => {
+    const v1 = {
+      schemaVersion: 1,
+      folders: [{ id: 'd1', name: 'Recherche', parentId: null, createdAt: 10 }],
+      tags: [{ id: 't1', name: 'Prioritaire', color: '#7C3AED', createdAt: 10 }],
+      notebooks: [
+        {
+          id: 'n1',
+          title: 'Mon carnet',
+          url: 'https://notebooklm.google.com/notebook/abc',
+          folderId: 'd1',
+          tagIds: ['t1'],
+          notes: 'notes conservées',
+          createdAt: 10,
+          updatedAt: 20,
+          notebookId: 'abc',
+          role: 'viewer',
+          syncedAt: 30,
+          accountKey: 'authuser-1',
+        },
+      ],
+      prompts: [],
+      seeded: true,
+    };
+
+    const resultat = migrerDonnees(v1);
+
+    expect(resultat.migrated).toBe(true);
+    expect(resultat.data.schemaVersion).toBe(2);
+    expect(resultat.data.notebooks[0]).toMatchObject({
+      notebookId: 'abc',
+      role: 'viewer',
+      syncedAt: 30,
+      accountKey: 'authuser-1',
+      notes: 'notes conservées',
+      tagIds: ['t1'],
+    });
   });
 
   it('rejette une structure réellement invalide', () => {
@@ -137,6 +183,50 @@ describe('lib/storage — chargement et écriture', () => {
     ).rejects.toThrow();
   });
 
+  it('sérialise les lectures-modifications-écritures des données', async () => {
+    const env = installerChrome();
+    await sauvegarderDonnees(creerDonneesInitiales());
+
+    const [premiere, deuxieme] = await Promise.all([
+      modifierDonneesAtomiquement((brouillon) => {
+        brouillon.notebooks.push({
+          id: 'n1',
+          title: 'Carnet A',
+          url: 'https://notebooklm.google.com/notebook/a',
+          folderId: null,
+          tagIds: [],
+          notes: '',
+          createdAt: 1,
+          updatedAt: 1,
+          notebookId: 'a',
+          role: 'unknown',
+          syncedAt: null,
+          accountKey: 'default',
+        });
+      }),
+      modifierDonneesAtomiquement((brouillon) => {
+        brouillon.notebooks.push({
+          id: 'n2',
+          title: 'Carnet B',
+          url: 'https://notebooklm.google.com/notebook/b',
+          folderId: null,
+          tagIds: [],
+          notes: '',
+          createdAt: 2,
+          updatedAt: 2,
+          notebookId: 'b',
+          role: 'unknown',
+          syncedAt: null,
+          accountKey: 'default',
+        });
+      }),
+    ]);
+
+    expect(premiere.notebooks).toHaveLength(1);
+    expect(deuxieme.notebooks).toHaveLength(2);
+    expect(env.magasin[DONNEES_KEY]).toMatchObject({ notebooks: [{ id: 'n1' }, { id: 'n2' }] });
+  });
+
   it('crée une file vide quand la clé est absente', async () => {
     const env = installerChrome();
 
@@ -144,6 +234,15 @@ describe('lib/storage — chargement et écriture', () => {
 
     expect(file).toMatchObject({ ...creerFileVide(), updatedAt: expect.any(Number) });
     expect(env.local.set).toHaveBeenCalledTimes(1);
+  });
+
+  it('conserve la file en schéma 1 malgré la donnée applicative en v2', async () => {
+    const env = installerChrome();
+    const file = await chargerFile();
+
+    expect(file.schemaVersion).toBe(1);
+    expect(SCHEMA_VERSION).toBe(2);
+    expect(env.magasin[FILE_KEY]).toMatchObject({ schemaVersion: 1 });
   });
 
   it('réinitialise une file corrompue et valide les écritures', async () => {

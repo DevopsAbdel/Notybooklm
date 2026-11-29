@@ -27,6 +27,14 @@ export interface Notebook {
   notes: string;
   createdAt: number;
   updatedAt: number;
+  /** Identifiant réel du carnet NotebookLM ; `null` pour une fiche saisie à la main. */
+  notebookId: string | null;
+  /** Rôle de l'utilisateur sur le carnet synchronisé. */
+  role: NotebookRole;
+  /** Horodatage de la dernière synchronisation ; `null` tant que la fiche reste locale. */
+  syncedAt: number | null;
+  /** Clé du compte Google (`authuser`) ; `'default'` hors multi-compte. */
+  accountKey: string;
 }
 
 export interface Prompt {
@@ -133,6 +141,7 @@ export interface RealNotebook {
   title: string;
   url: string;
   role: NotebookRole;
+  accountKey: string;
 }
 
 /** Source déjà présente dans un carnet réel, utilisée pour la détection de doublons. */

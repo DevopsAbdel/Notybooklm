@@ -5,6 +5,7 @@ import { nanoid } from 'nanoid';
 import Button from '~/components/ui/Button';
 import EmptyState from '~/components/ui/EmptyState';
 import Icon from '~/components/ui/Icon';
+import { COMPTE_LOCAL } from '~/lib/defaults';
 import { t } from '~/lib/i18n';
 import { notify } from '~/lib/toast';
 import { useAppStore } from '~/lib/store';
@@ -60,6 +61,10 @@ export default function NotebookManager() {
   function ouvrirEdition(id: string) {
     const carnet = carnets.find((candidat) => candidat.id === id);
     if (!carnet) return;
+    if (carnet.role === 'viewer') {
+      notify.error(t.library.readonly);
+      return;
+    }
     setEdition(id);
     setTitre(carnet.title);
     setUrl(carnet.url);
@@ -97,6 +102,10 @@ export default function NotebookManager() {
           notes,
           createdAt: maintenant,
           updatedAt: maintenant,
+          notebookId: null,
+          role: 'unknown',
+          syncedAt: null,
+          accountKey: COMPTE_LOCAL,
         });
       }
     });
@@ -105,6 +114,10 @@ export default function NotebookManager() {
   }
 
   async function supprimer(id: string) {
+    if (carnets.find((carnet) => carnet.id === id)?.role === 'viewer') {
+      notify.error(t.library.readonly);
+      return;
+    }
     if (!window.confirm(t.common.confirmDelete)) return;
     await modifier((brouillon) => {
       brouillon.notebooks = brouillon.notebooks.filter((carnet) => carnet.id !== id);
@@ -260,22 +273,30 @@ export default function NotebookManager() {
                   >
                     <Icon name="link" size={14} />
                   </button>
-                  <button
-                    type="button"
-                    className="nb-focus rounded p-1 text-texte-muted hover:text-secondary"
-                    aria-label={`${t.common.edit} ${carnet.title}`}
-                    onClick={() => ouvrirEdition(carnet.id)}
-                  >
-                    <Icon name="edit" size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    className="nb-focus rounded p-1 text-texte-muted hover:text-erreur"
-                    aria-label={`${t.common.delete} ${carnet.title}`}
-                    onClick={() => void supprimer(carnet.id)}
-                  >
-                    <Icon name="trash" size={14} />
-                  </button>
+                  {carnet.role === 'viewer' ? (
+                    <span className="rounded bg-bordure/50 px-1.5 py-1 text-[10px] text-texte-muted">
+                      {t.library.readonly}
+                    </span>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        className="nb-focus rounded p-1 text-texte-muted hover:text-secondary"
+                        aria-label={`${t.common.edit} ${carnet.title}`}
+                        onClick={() => ouvrirEdition(carnet.id)}
+                      >
+                        <Icon name="edit" size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="nb-focus rounded p-1 text-texte-muted hover:text-erreur"
+                        aria-label={`${t.common.delete} ${carnet.title}`}
+                        onClick={() => void supprimer(carnet.id)}
+                      >
+                        <Icon name="trash" size={14} />
+                      </button>
+                    </>
+                  )}
                 </div>
                 {(dossier || carnet.tagIds.length > 0 || carnet.notes) && (
                   <div className="mt-2 flex flex-wrap items-center gap-1.5">

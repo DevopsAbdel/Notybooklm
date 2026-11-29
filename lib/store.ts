@@ -1,7 +1,12 @@
 import { create } from 'zustand';
 
 import { DONNEES_KEY, FILE_KEY } from './defaults';
-import { chargerDonnees, chargerFile, migrerDonnees, sauvegarderDonnees, surveillerStockage } from './storage';
+import {
+  chargerDonnees,
+  chargerFile,
+  modifierDonneesAtomiquement,
+  surveillerStockage,
+} from './storage';
 
 import type { AppData, ImportQueue } from '~/types/models';
 
@@ -14,18 +19,8 @@ interface AppStore {
   definirDonnees: (donnees: AppData) => void;
   definirFile: (file: ImportQueue) => void;
   modifierDonnees: (mutation: (brouillon: AppData) => void) => Promise<void>;
+  actualiserDonnees: () => Promise<void>;
   actualiserFile: () => Promise<void>;
-}
-
-/** Sérialise les écritures pour éviter les courses entre deux onglets du Side Panel. */
-let chaineEcritures: Promise<void> = Promise.resolve();
-function enFile<T>(tache: () => Promise<T>): Promise<T> {
-  const resultat = chaineEcritures.then(tache, tache);
-  chaineEcritures = resultat.then(
-    () => undefined,
-    () => undefined,
-  );
-  return resultat;
 }
 
 let abonnementInstalle = false;
@@ -70,15 +65,13 @@ export const useAppStore = create<AppStore>((set, get) => ({
   definirFile: (file) => set({ queue: file }),
 
   modifierDonnees: async (mutation) => {
-    const actuelles = get().data;
-    if (!actuelles) throw new Error('Données non chargées.');
-    const brouillon: AppData = JSON.parse(JSON.stringify(actuelles)) as AppData;
-    mutation(brouillon);
-    const valide = migrerDonnees(brouillon).data;
-    await enFile(async () => {
-      await sauvegarderDonnees(valide);
-      set({ data: valide });
-    });
+    if (!get().data) throw new Error('Données non chargées.');
+    const valide = await modifierDonneesAtomiquement(mutation);
+    set({ data: valide });
+  },
+
+  actualiserDonnees: async () => {
+    set({ data: await chargerDonnees() });
   },
 
   actualiserFile: async () => {

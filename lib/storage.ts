@@ -1,10 +1,12 @@
 import { z } from 'zod';
 
 import {
+  COMPTE_LOCAL,
   COULEURS_TAG,
   DONNEES_KEY,
   FILE_KEY,
   PARAMETRES_DEFAUT,
+  QUEUE_SCHEMA_VERSION,
   SCHEMA_VERSION,
   creerDonneesInitiales,
 } from './defaults';
@@ -23,6 +25,7 @@ import type {
 } from '~/types/models';
 
 const couleurTagSchema = z.enum(COULEURS_TAG);
+const roleSchema = z.enum(['owner', 'editor', 'viewer', 'unknown']);
 
 const dossierSchema = z
   .object({
@@ -46,12 +49,16 @@ const carnetSchema = z
   .object({
     id: z.string().min(1),
     title: z.string().min(1),
-    url: z.string().url(),
+    url: z.url(),
     folderId: z.string().nullable(),
     tagIds: z.array(z.string()),
     notes: z.string(),
     createdAt: z.number().finite(),
     updatedAt: z.number().finite(),
+    notebookId: z.string().nullable(),
+    role: roleSchema,
+    syncedAt: z.number().finite().nullable(),
+    accountKey: z.string().min(1),
   })
   .strict();
 
@@ -110,7 +117,7 @@ const erreurImportSchema = z
 const elementFileSchema = z
   .object({
     id: z.string().min(1),
-    url: z.string().url(),
+    url: z.url(),
     title: z.string(),
     status: statutImportSchema,
     attempts: z.number().int().min(0),
@@ -123,7 +130,7 @@ const elementFileSchema = z
 
 const fileSchema = z
   .object({
-    schemaVersion: z.literal(SCHEMA_VERSION),
+    schemaVersion: z.literal(QUEUE_SCHEMA_VERSION),
     status: z.enum(['idle', 'running', 'paused']),
     items: z.array(elementFileSchema),
     activeTabId: z.number().int().nullable(),
@@ -167,6 +174,10 @@ const ancienSchema = z
           notes: z.string().optional(),
           createdAt: z.number().optional(),
           updatedAt: z.number().optional(),
+          notebookId: z.string().nullable().optional(),
+          role: z.string().optional(),
+          syncedAt: z.number().nullable().optional(),
+          accountKey: z.string().optional(),
         }),
       )
       .optional(),
@@ -206,6 +217,11 @@ export interface MigrationResult {
 
 function couleurValide(couleur: string | undefined): Tag['color'] {
   return COULEURS_TAG.find((candidate) => candidate === couleur) ?? '#8B5CF6';
+}
+
+function roleValide(role: string | undefined): Notebook['role'] {
+  const parse = roleSchema.safeParse(role);
+  return parse.success ? parse.data : 'unknown';
 }
 
 function reglagesMiges(bruts: Record<string, unknown> | undefined): Settings {
@@ -251,6 +267,10 @@ export function migrerDonnees(brut: unknown): MigrationResult {
     notes: carnet.notes ?? '',
     createdAt: carnet.createdAt ?? maintenant,
     updatedAt: carnet.updatedAt ?? maintenant,
+    notebookId: carnet.notebookId ?? null,
+    role: roleValide(carnet.role),
+    syncedAt: carnet.syncedAt ?? null,
+    accountKey: carnet.accountKey ?? COMPTE_LOCAL,
   }));
   const prompts: Prompt[] = (source.prompts ?? []).map((prompt) => ({
     id: prompt.id,
@@ -311,9 +331,34 @@ export async function sauvegarderDonnees(donnees: AppData): Promise<void> {
   await chrome.storage.local.set({ [DONNEES_KEY]: valide });
 }
 
+/**
+ * Lecture-modification-écriture sérialisée pour tous les contextes (background,
+ * Side Panel, Dashboard). Empêche qu'une synchronisation RPC écrase une
+ * modification locale simultanée.
+ */
+let chaineEcrituresDonnees: Promise<unknown> = Promise.resolve();
+
+export function modifierDonneesAtomiquement(
+  mutation: (brouillon: AppData) => void,
+): Promise<AppData> {
+  const tache = chaineEcrituresDonnees.then(async () => {
+    const actuelles = await chargerDonnees();
+    const brouillon = JSON.parse(JSON.stringify(actuelles)) as AppData;
+    mutation(brouillon);
+    const valide = migrerDonnees(brouillon).data;
+    await sauvegarderDonnees(valide);
+    return valide;
+  });
+  chaineEcrituresDonnees = tache.then(
+    () => undefined,
+    () => undefined,
+  );
+  return tache;
+}
+
 export function creerFileVide(): ImportQueue {
   return {
-    schemaVersion: SCHEMA_VERSION,
+    schemaVersion: QUEUE_SCHEMA_VERSION,
     status: 'idle',
     items: [],
     activeTabId: null,

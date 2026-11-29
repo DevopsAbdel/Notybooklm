@@ -48,6 +48,9 @@
 4. **Tests & Concurrence (R5 & R6)** : centraliser les écritures de stockage côté background et ajouter Vitest (`npm test`) sur `lib/queue.ts`, `lib/importer.ts`, `lib/storage.ts` et `lib/feeds.ts`.
 
 ### Phase 2 — Socle RPC, Dashboard Carnets & Recherche globale
+
+> **Tranche 1 livrée (29/11/2026) :** schéma v2, synchronisation durable des carnets, Dashboard Carnets et socle `lib/rpc/` sans `rpcid` capturé. Restent à faire : capture des `rpcid`, Dexie/IndexedDB, recherche globale et Collections natives.
+
 * Socle `lib/rpc/` (`auth.ts`, `client.ts`, `endpoints.ts`, `mappers.ts`) + nouveaux messages dans `types/messages.ts`.
 * Migration `SCHEMA_VERSION = 2` : rattachement des dossiers/tags locaux aux vrais `notebookId`, `role` (`owner`/`editor`/`viewer`), `syncedAt`, `accountKey`, mode lecture seule sur carnets partagés.
 * **Dashboard `entrypoints/dashboard/` (onglet Carnets)** :

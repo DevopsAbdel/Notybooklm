@@ -45,7 +45,9 @@ export type BackgroundRequest =
       /** Champ réservé à la Phase 5 (génération Studio) : accepté mais non traité pour l'instant. */
       generateAlso?: boolean;
     }
+  | { type: 'OPEN_DASHBOARD' }
   | { type: 'LIST_REAL_NOTEBOOKS'; openIfMissing?: boolean }
+  | { type: 'SYNC_REAL_NOTEBOOKS'; openIfMissing?: boolean }
   | { type: 'LIST_NOTEBOOK_SOURCES'; notebookUrl: string }
   | { type: 'FETCH_LINK_FEED'; url: string }
   | { type: 'EXTRACT_PAGE_LINKS' }
@@ -68,9 +70,11 @@ export interface BackgroundResponseMap {
   PING: { pong: true };
   GET_APP_DATA: AppData;
   OPEN_SIDE_PANEL: { opened: true };
+  OPEN_DASHBOARD: TabInfo;
   GET_QUEUE: ImportQueue;
   ENQUEUE_URLS: { added: number; duplicates: number };
   LIST_REAL_NOTEBOOKS: RealNotebook[];
+  SYNC_REAL_NOTEBOOKS: { added: number; updated: number; total: number };
   LIST_NOTEBOOK_SOURCES: SourceRef[];
   FETCH_LINK_FEED: DiscoveredLink[];
   EXTRACT_PAGE_LINKS: DiscoveredLink[];

@@ -56,7 +56,7 @@ Limiter idéalement à **2 ou 3 MCP actifs simultanément** pour préserver la f
 | **GitHub MCP** | serveur distant officiel `https://api.githubcopilot.com/mcp/` | Uniquement si les tâches sont suivies dans GitHub Issues / Milestones sur `DevopsAbdel/Notybooklm`. L'ancien paquet `@modelcontextprotocol/server-github` n'est plus maintenu. Les toolsets sont limités à `context,issues,pull_requests,projects` via l'en-tête `X-MCP-Toolsets`. |
 | **Sequential Thinking** | `@modelcontextprotocol/server-sequential-thinking` | Ponctuellement pour concevoir les mappers `batchexecute` ou la file Studio différée post-quota. Node.js 24+ requis (vérifié : v26.13.0). |
 
-> **Authentification GitHub :** le serveur distant utilise OAuth par défaut. Après `opencode mcp list`, s'il indique `needs authentication`, ouvrir `/mcps` dans OpenCode, sélectionner `github` et se connecter. En alternative hors OAuth, définir `GITHUB_PERSONAL_ACCESS_TOKEN` dans l'environnement et remplacer la configuration distante par `"oauth": false` avec `"headers": { "Authorization": "Bearer {env:GITHUB_PERSONAL_ACCESS_TOKEN}", "X-MCP-Toolsets": "context,issues,pull_requests,projects" }`. Ne jamais committer de token.
+> **Authentification GitHub :** l'OAuth générique d'OpenCode n'est pas accepté par `api.githubcopilot.com/mcp/` (pas d'enregistrement dynamique de client). La configuration utilise donc un **Personal Access Token** via `"oauth": false` et l'en-tête `Authorization: Bearer {env:GITHUB_PERSONAL_ACCESS_TOKEN}`. Définir `GITHUB_PERSONAL_ACCESS_TOKEN` dans l'environnement avant de lancer OpenCode, puis vérifier avec `opencode mcp list`. Ne jamais committer de token.
 
 ### À ne pas installer
 - **Aucun MCP `filesystem`, `git` ou `shell`** : OpenCode possède déjà ses outils natifs pour lire/éditer les fichiers et exécuter `npm` / `git`.
@@ -89,7 +89,9 @@ Limiter idéalement à **2 ou 3 MCP actifs simultanément** pour préserver la f
       "github": {
         "type": "remote",
         "url": "https://api.githubcopilot.com/mcp/",
+        "oauth": false,
         "headers": {
+          "Authorization": "Bearer {env:GITHUB_PERSONAL_ACCESS_TOKEN}",
           "X-MCP-Toolsets": "context,issues,pull_requests,projects"
         }
       }
@@ -100,12 +102,32 @@ Limiter idéalement à **2 ou 3 MCP actifs simultanément** pour préserver la f
 
 > **OpenCode V2 :** les serveurs sont déclarés sous `mcp.servers` et non plus directement sous `mcp`. Le champ `enabled` n'existe pas : un serveur est actif par défaut et se désactive avec `"disabled": true`. Vérifier avec `opencode mcp list`.
 
-> **Astuce session Brave connectée :** pour permettre à **Chrome DevTools MCP** d'inspecter votre session NotebookLM déjà authentifiée dans Brave, lancer Brave avec `--remote-debugging-port=9222` et connecter le MCP via `--browserUrl=http://127.0.0.1:9222`.
+### Session navigateur connectée pour la capture des `rpcid`
+
+Le MCP Chrome DevTools démarre par défaut un Chrome avec un profil dédié : il ne voit donc pas votre session Google. Pour capturer les vrais `rpcid` `batchexecute`, deux options officielles (le MCP ne garantit que Chrome, pas Brave) :
+
+1. **Chrome ≥ 144 — connexion automatique** : dans Chrome, ouvrir `chrome://inspect/#remote-debugging` et autoriser les connexions de débogage, puis ajouter `--autoConnect` à la commande `chrome-devtools` dans `opencode.json`.
+2. **Connexion manuelle (toutes versions)** : fermer Chrome, le relancer avec un profil **non par défaut** (obligatoire depuis Chrome 136), vous connecter à NotebookLM, puis ajouter `--browser-url=http://127.0.0.1:9222` à la commande `chrome-devtools` :
+
+```json
+"chrome-devtools": {
+  "type": "local",
+  "command": ["npx", "-y", "chrome-devtools-mcp@latest", "--browser-url=http://127.0.0.1:9222"]
+}
+```
+
+```powershell
+& "C:\Program Files\Google\Chrome\Application\chrome.exe" --remote-debugging-port=9222 --user-data-dir="$env:TEMP\chrome-profile-stable"
+```
+
+> ⚠️ Le port de débogage donne à tout programme local le contrôle du navigateur : ne l'ouvrez que le temps de la capture et ne naviguez pas sur des sites sensibles pendant cette période.
+
+Une fois la session visible (`opencode mcp list` puis liste des onglets), la capture se fait via le réseau DevTools, sans inventer d'identifiant : les valeurs trouvées sont ensuite consignées dans `lib/rpc/rpcids.ts` avec leur date de capture.
 
 ---
 
 ## 4. Ordre d'exécution avant la Phase 2
 
 1. Créer `AGENTS.md` à la racine du dépôt et les 4–5 skills spécialisées dans `.opencode/skills/`.
-2. Créer `opencode.json` avec **Context7**, **Chrome DevTools**, **Playwright**, **GitHub** et **Sequential Thinking**, puis vérifier avec `opencode mcp list` et connecter `github` depuis `/mcps` si nécessaire.
+2. Créer `opencode.json` avec **Context7**, **Chrome DevTools**, **Playwright**, **GitHub** et **Sequential Thinking**, définir `GITHUB_PERSONAL_ACCESS_TOKEN` dans l'environnement, puis vérifier avec `opencode mcp list`.
 3. Lancer le **Message 2 (Phase 2)** en demandant à OpenCode d'utiliser `context7` pour vérifier les APIs WXT / Zod 4 / Dexie et `chrome-devtools` pour valider les endpoints réels de NotebookLM.

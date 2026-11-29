@@ -4,7 +4,12 @@ import { t } from './i18n';
 
 import type { AppData, Settings } from '~/types/models';
 
-export const SCHEMA_VERSION = 1;
+/** Version du schéma des données applicatives (bibliothèque, prompts, réglages). */
+export const SCHEMA_VERSION = 2;
+/** La file reste en v1 : son schéma n'a pas changé et ne doit pas être réinitialisé. */
+export const QUEUE_SCHEMA_VERSION = 1;
+/** Valeur par défaut avant rattachement à un `authuser` réel. */
+export const COMPTE_LOCAL = 'default';
 export const DONNEES_KEY = 'notybooklm-violet:data';
 export const FILE_KEY = 'notybooklm-violet:queue';
 

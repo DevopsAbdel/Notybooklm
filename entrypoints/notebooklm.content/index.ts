@@ -1,7 +1,7 @@
 import '~/assets/styles/global.css';
 
 import { MATCHES_NOTEBOOKLM } from '~/lib/constants';
-import { DONNEES_KEY, PARAMETRES_DEFAUT } from '~/lib/defaults';
+import { COMPTE_LOCAL, DONNEES_KEY, PARAMETRES_DEFAUT } from '~/lib/defaults';
 import { cleUrl } from '~/lib/discovered';
 import { clickSafely, queryAll, queryFirst, typeIntoField, waitForElement, waitForRemoval } from '~/lib/dom';
 import { ExtensionError, enErreurBus } from '~/lib/errors';
@@ -166,7 +166,9 @@ async function listerCarnets(): Promise<BusResult<RealNotebook[]>> {
           texteElement(carte) ||
           texteElement(lien);
         const id = new URL(url).pathname.split('/').filter(Boolean).pop() ?? cle;
-        carnets.push({ id, title: titre || id, url, role: roleCarnet(carte) });
+        const accountKey =
+          new URL(window.location.href).searchParams.get('authuser') ?? COMPTE_LOCAL;
+        carnets.push({ id, title: titre || id, url, role: roleCarnet(carte), accountKey });
       }
     }
 

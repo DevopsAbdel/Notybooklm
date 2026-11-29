@@ -6,7 +6,9 @@ import type { IconName } from '~/components/ui/Icon';
 import Logo from '~/components/ui/Logo';
 import Toasts from '~/components/ui/Toasts';
 import { t } from '~/lib/i18n';
+import { notify } from '~/lib/toast';
 import { useAppStore } from '~/lib/store';
+import { sendToBackground } from '~/types/messages';
 
 import ImportTab from './tabs/ImportTab';
 import LibraryTab from './tabs/LibraryTab';
@@ -68,10 +70,22 @@ export default function App() {
       <header className="sticky top-0 z-10 border-b border-bordure bg-fond/95 px-4 py-3 backdrop-blur">
         <div className="flex items-center gap-3">
           <Logo size={34} />
-          <div>
+          <div className="min-w-0 flex-1">
             <h1 className="text-base font-bold tracking-tight">{t.app.name}</h1>
             <p className="text-[11px] text-texte-muted">{t.app.tagline}</p>
           </div>
+          <button
+            type="button"
+            className="nb-focus rounded-lg border border-primary/50 bg-primary/10 px-2 py-1.5 text-[11px] font-semibold text-secondary hover:bg-primary/20"
+            aria-label={t.dashboard.open}
+            onClick={() => {
+              void sendToBackground({ type: 'OPEN_DASHBOARD' }).then((resultat) => {
+                if (!resultat.ok) notify.error(resultat.error.message);
+              });
+            }}
+          >
+            {t.dashboard.notebooks}
+          </button>
         </div>
       </header>
 

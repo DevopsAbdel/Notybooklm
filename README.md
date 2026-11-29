@@ -98,7 +98,15 @@ Brave étant basé sur Chromium, la procédure est identique : `chrome://extensi
 - Créer des **dossiers**, éventuellement dans un dossier parent, et des **tags** colorés.
 - Ajouter un **carnet** avec titre, URL, dossier, tags et notes ; le modifier, le supprimer ou l'ouvrir.
 - Rechercher par texte et combiner les filtres **dossier + tag** ; trier par date ou par titre.
-- ⚠️ Cette bibliothèque reste **locale et indépendante** des vrais carnets NotebookLM : l'audit `docs/STATE.md` décrit la dette et le plan de rattachement (Phase 2).
+- Depuis la Phase 2, les carnets réels peuvent être **synchronisés** depuis le Dashboard : le schéma v2 conserve `notebookId`, `role`, `syncedAt` et `accountKey` sans supprimer les fiches ni les tags locaux.
+- Les carnets partagés en `viewer` passent en **lecture seule** dans la Bibliothèque locale.
+
+### Tableau de bord
+
+- Le bouton **Carnets** de l'en-tête du Side Panel ouvre `dashboard.html` (nouvelle surface plein écran).
+- Le bandeau de connexion détecte une session NotebookLM ouverte, propose **Ouvrir NotebookLM** et **Actualiser les carnets**, puis **Synchroniser mes carnets**.
+- L'onglet **Carnets** sépare « Mes carnets » et « Partagés avec moi », bascule Liste/Grille et distingue tags locaux / Collections Google (non encore capturées).
+- Les sections Accueil, Podcast et Prompts du Dashboard sont des placeholders explicites en attendant leur implémentation.
 
 ### Prompts
 
@@ -240,7 +248,7 @@ Entrées ajoutées en Phase 1 : `notebookHomeList`, `notebookCards`, `notebookCa
 - **Fait** : vrai sélecteur de carnets réels (titre + rôle) et détection des doublons contre les sources du carnet cible ; lecture d'une page d'accueil déjà ouverte au chargement, ouverture d'un onglet uniquement sur « Actualiser les carnets » ; champ « Générer aussi » prévu mais désactivé (Phase 5).
 - **Testé** : `npm run typecheck` ✅, `npm run build` ✅ (manifeste avec `optional_host_permissions`), `npm run zip` ✅, `npm run lint` ✅, `npm audit` ✅ (0 vulnérabilité).
 - **Limites** : garde-fous 5 Mo / 12 sitemaps / 2 000 liens ; doublons par URL normalisée seulement ; `activeTab` peut nécessiter un nouveau clic sur l'icône ; sélecteurs à confirmer sur une session connectée.
-- **Suite** : Phase 2 — synchronisation Bibliothèque ↔ NotebookLM réel (carnets, rôles, vue grille/tableau, création/suppression, recherche globale). En attente du feu vert.
+- **Suite** : Phase 2 — synchronisation Bibliothèque ↔ NotebookLM réel (première tranche livrée ci-dessous).
 
 ### Étape 0 — stabilisation P0
 
@@ -250,4 +258,13 @@ Entrées ajoutées en Phase 1 : `notebookHomeList`, `notebookCards`, `notebookCa
 - **Corrigé** : remplacement du parseur XML regex par `fast-xml-parser`, avec validation et erreur typée `FEED_INVALID_XML` ; les garde-fous 5 Mo / 12 sitemaps / 2 000 liens sont conservés.
 - **Corrigé** : le content script NotebookLM respecte le `settings.timeoutMs` de l'utilisateur (repli sur 15 s).
 - **Testé** : suite Vitest de 38 tests (`npm test`) couvrant la file, l'import, la migration Zod et le parsing sitemap/RSS/Atom ; `npm run typecheck`, `npm run lint`, `npm run build` verts.
-- **Suite** : Phase 2 uniquement après validation explicite.
+- **Suite** : Phase 2 (tranche 1) — schéma v2 et Dashboard Carnets livrés après feu vert ; RPC et Dexie restent à compléter.
+
+### Phase 2 — tranche 1 : socle RPC, schéma v2 et Dashboard Carnets
+
+- **Fait** : `SCHEMA_VERSION = 2` avec `notebookId`, `role`, `syncedAt` et `accountKey` sur les carnets ; la file reste volontairement en `QUEUE_SCHEMA_VERSION = 1` pour ne pas réinitialiser les imports en cours.
+- **Fait** : `SYNC_REAL_NOTEBOOKS` rattache durablement les carnets lus dans la page d'accueil à la Bibliothèque locale, sans supprimer les fiches manuelles ; `modifierDonneesAtomiquement()` sérialise les écritures entre background, Side Panel et Dashboard.
+- **Fait** : Dashboard plein écran (`entrypoints/dashboard/`) avec bandeau de connexion, listes « Mes carnets / Partagés », bascule Liste/Grille, vue Tags locaux / Collections Google (placeholder) et lecture seule pour les carnets `viewer`.
+- **Fait** : socle `lib/rpc/` (codec `f.req`, extraction des jetons, mappers Zod 4, client timeout/validation). Aucun `rpcid` n'est inventé : `lib/rpc/rpcids.ts` reste à `null` jusqu'à une capture réelle via Chrome DevTools MCP ; le repli DOM reste donc la source active.
+- **Testé** : 48 tests Vitest (`npm test`), `npm run typecheck`, `npm run lint`, `npm run build` verts.
+- **Reste** : capture des `rpcid` réels, écriture Dexie/IndexedDB cloisonnée par `accountKey`, recherche globale, collections natives, exports avancés et Studio.

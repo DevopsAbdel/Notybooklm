@@ -84,6 +84,35 @@ npm run lint        ✅ 0 erreur
 npm run build       ✅ WXT 0.21.5 / Vite 8.4.0
 ```
 
+## Phase 2 — tranche 1 (29/11/2026)
+
+### Livrée
+
+| Bloc | Résultat | Fichiers |
+| :--- | :--- | :--- |
+| Schéma v2 | `SCHEMA_VERSION = 2` ; les carnets gagnent `notebookId`, `role`, `syncedAt`, `accountKey`. La migration comble les fiches v1 sans perte. La file garde `QUEUE_SCHEMA_VERSION = 1` pour ne pas être réinitialisée. | `lib/defaults.ts`, `lib/storage.ts`, `types/models.ts`, `tests/storage.test.ts` |
+| Écritures concurrentes | `modifierDonneesAtomiquement()` sérialise les lectures-modifications-écritures provenant du background, du Side Panel et du Dashboard. Le store React l'utilise désormais. | `lib/storage.ts`, `lib/store.ts` |
+| Synchronisation durable | `SYNC_REAL_NOTEBOOKS` fusionne les carnets réels dans la Bibliothèque par `notebookId` ou URL normalisée ; les dossiers, tags et notes locaux sont conservés. Le content script fournit `accountKey` depuis `authuser`. | `types/messages.ts`, `lib/notebooks.ts`, `entrypoints/background.ts`, `entrypoints/notebooklm.content/index.ts` |
+| Dashboard | Nouvelle surface `dashboard.html` : bandeau de connexion, actualisation, synchronisation, sections « Mes carnets / Partagés », Liste/Grille, placeholder Collections, lecture seule `viewer`. Bouton d'ouverture dans le Side Panel. | `entrypoints/dashboard/`, `entrypoints/sidepanel/App.tsx`, `lib/i18n.ts` |
+| Socle RPC | `lib/rpc/` : codec `f.req`, extraction `SNlM0e` / `f.sid` / `bl`, mappers Zod 4, client avec timeout, limite de taille et validation d'origine. Aucun `rpcid` inventé : la valeur reste `null` et l'appel échoue avec `RPC_NOT_CONFIGURED`. | `lib/rpc/*.ts`, `tests/rpc.test.ts` |
+| Lecture seule | Les carnets `viewer` ne sont plus modifiables/supprimables depuis la Bibliothèque locale. | `components/library/NotebookManager.tsx` |
+
+### Validations exécutées
+
+```text
+npm test            ✅ 5 fichiers, 48 tests
+npm run typecheck   ✅ 0 erreur
+npm run lint        ✅ 0 erreur
+npm run build       ✅ dashboard.html généré, WXT 0.21.5
+```
+
+### Risques résiduels
+
+- Les `rpcid` `batchexecute` ne sont pas encore capturés : la couche RPC est structurellement prête mais **non active** ; le repli DOM de `config/selectors.ts` reste la seule source lue.
+- `lib/db.ts` (Dexie/IndexedDB) n'est pas encore introduit : la recherche globale et les artefacts volumineux restent en attente.
+- Les Collections Google, les 8 types Studio, la visionneuse, le Podcast Player, les exports avancés et les multi-comptes complets ne sont pas implémentés.
+- `GitHub MCP` nécessite `GITHUB_PERSONAL_ACCESS_TOKEN` dans l'environnement ; l'OAuth générique d'OpenCode n'est pas accepté par le serveur GitHub.
+
 ### Prochaine étape
 
-Phase 2 uniquement après validation explicite : rattachement durable de la Bibliothèque aux vrais carnets (`notebookId`, `role`, `syncedAt`, `schemaVersion: 2`), sans toucher aux clés de stockage historiques.
+Capture des `rpcid` réels depuis une session connectée (Chrome DevTools MCP) puis activation du repli RPC, suivie de l'introduction de Dexie/IndexedDB cloisonnée par `accountKey`. Aucune phase suivante ne sera lancée sans nouveau feu vert.
