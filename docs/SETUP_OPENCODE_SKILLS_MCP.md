@@ -67,19 +67,21 @@ Limiter à **2 ou 3 MCP actifs simultanément** pour préserver la fenêtre de c
 {
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
-    "context7": {
-      "type": "local",
-      "command": ["npx", "-y", "@upstash/context7-mcp"],
-      "enabled": true
-    },
-    "chrome-devtools": {
-      "type": "local",
-      "command": ["npx", "-y", "chrome-devtools-mcp@latest"],
-      "enabled": true
+    "servers": {
+      "context7": {
+        "type": "local",
+        "command": ["npx", "-y", "@upstash/context7-mcp"]
+      },
+      "chrome-devtools": {
+        "type": "local",
+        "command": ["npx", "-y", "chrome-devtools-mcp@latest"]
+      }
     }
   }
 }
 ```
+
+> **OpenCode V2 :** les serveurs sont déclarés sous `mcp.servers` et non plus directement sous `mcp`. Le champ `enabled` n'existe pas : un serveur est actif par défaut et se désactive avec `"disabled": true`. Vérifier avec `opencode mcp list`.
 
 > **Astuce session Brave connectée :** pour permettre à **Chrome DevTools MCP** d'inspecter votre session NotebookLM déjà authentifiée dans Brave, lancer Brave avec `--remote-debugging-port=9222` et connecter le MCP via `--browserUrl=http://127.0.0.1:9222`.
 
