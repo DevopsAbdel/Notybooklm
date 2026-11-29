@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <body>
+    <button aria-label="Add source">External source</button>
+    <div class="chat-panel">
+      <div class="chat-panel-content">
+        <div class="chat-message-pair">
+          <chat-message class="individual-message">
+            <div class="from-user-container">
+              <mat-card class="mat-mdc-card from-user-message-card-content">
+                <mat-card-content class="from-user-message-inner-content message-content">
+                  <div class="message-text-content mat-body-medium">What changed?</div>
+                </mat-card-content>
+              </mat-card>
+            </div>
+          </chat-message>
+          <chat-message class="individual-message">
+            <div class="to-user-container">
+              <mat-card class="mat-mdc-card to-user-message-card-content">
+                <mat-card-content class="message-content to-user-message-inner-content">
+                  <div class="message-text-content mat-body-medium">
+                    <labs-tailwind-doc-viewer>
+                      <element-list-renderer>
+                        <ul><li>First item</li></ul>
+                        <pre><code class="language-py">valeur = 12</code></pre>
+                        <span class="katex">E = mc^2</span>
+                      </element-list-renderer>
+                    </labs-tailwind-doc-viewer>
+                  </div>
+                </mat-card-content>
+              </mat-card>
+            </div>
+          </chat-message>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

@@ -156,11 +156,13 @@ export const SELECTEURS = {
     page: 'notebooklm',
     role: 'Fil de discussion du carnet',
     selectors: [
+      '.chat-panel-content',
+      '.chat-panel',
       '[data-test-id="chat-history"]',
       '[data-test-id="chat-messages"]',
-      '[role="log"]',
-      '[aria-label*="conversation" i]',
-      '[aria-label*="discussion" i]',
+      '[role="log"]:not(button)',
+      '[aria-label*="conversation" i]:not(button):not(nb-icon-button)',
+      '[aria-label*="discussion" i]:not(button):not(nb-icon-button)',
     ],
   },
   /** NotebookLM — paire question/réponse, quand le fil est regroupé. */
@@ -168,8 +170,10 @@ export const SELECTEURS = {
     page: 'notebooklm',
     role: 'Tour question/réponse du fil',
     selectors: [
+      '.chat-message-pair',
       '[data-test-id="chat-turn"]',
       '[data-test-id="chat-message-pair"]',
+      'chat-message.individual-message',
       '[data-turn-id]',
       '[role="listitem"]:has([data-test-id="user-message"])',
     ],
@@ -179,12 +183,14 @@ export const SELECTEURS = {
     page: 'notebooklm',
     role: 'Question de l’utilisateur dans le fil',
     selectors: [
+      '.from-user-container',
+      '.from-user-message-card-content',
       '[data-test-id="user-message"]',
       '[data-test-id="chat-question"]',
       '[data-author="user"]',
-      '[aria-label*="question" i]',
-      '[aria-label*="Votre message" i]',
-      '[aria-label*="Your message" i]',
+      '[aria-label*="question" i]:not(button):not(nb-icon-button)',
+      '[aria-label*="Votre message" i]:not(button):not(nb-icon-button)',
+      '[aria-label*="Your message" i]:not(button):not(nb-icon-button)',
     ],
   },
   /** NotebookLM — texte utile d’une question, sans le libellé du badge. */
@@ -192,8 +198,9 @@ export const SELECTEURS = {
     page: 'notebooklm',
     role: 'Texte d’une question du fil',
     selectors: [
+      '.from-user-container .message-text-content',
       '[data-test-id="question-text"]',
-      '[aria-label*="question text" i]',
+      '[aria-label*="question text" i]:not(button)',
       'p',
     ],
   },
@@ -202,15 +209,21 @@ export const SELECTEURS = {
     page: 'notebooklm',
     role: 'Réponse de l’assistant dans le fil',
     selectors: [
+      '.to-user-container',
+      '.to-user-message-card-content',
       '[data-test-id="assistant-message"]',
       '[data-test-id="chat-answer"]',
       '[data-author="assistant"]',
-      '[aria-label*="answer" i]',
-      '[aria-label*="response" i]',
-      '[aria-label*="réponse" i]',
+      '[aria-label*="answer" i]:not(button):not(nb-icon-button)',
+      '[aria-label*="response" i]:not(button):not(nb-icon-button)',
+      '[aria-label*="réponse" i]:not(button):not(nb-icon-button)',
     ],
   },
-  /** NotebookLM — source citée sous une réponse (FR/EN). */
+  /**
+   * NotebookLM — source citée sous une réponse (FR/EN).
+   * Aucune citation n'était présente dans les réponses observées le
+   * 2026-11-29 : les sélecteurs génériques sont conservés tels quels.
+   */
   chatCitations: {
     page: 'notebooklm',
     role: 'Source citée dans une réponse',

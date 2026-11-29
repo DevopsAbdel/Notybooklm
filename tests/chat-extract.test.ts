@@ -5,12 +5,16 @@ import chatEmpty from './fixtures/chat/chat-empty.html?raw';
 import chatEn from './fixtures/chat/chat-en.html?raw';
 import chatFlat from './fixtures/chat/chat-flat.html?raw';
 import chatFr from './fixtures/chat/chat-fr.html?raw';
+import chatLiveEn from './fixtures/chat/chat-live-en.html?raw';
+import chatLiveFr from './fixtures/chat/chat-live-fr.html?raw';
 import { extraireChat } from '~/lib/chat-extract';
 
 const BASE = 'https://notebook.google.com/notebook/nb-test';
 const FIXTURES = {
   'chat-fr.html': chatFr,
   'chat-en.html': chatEn,
+  'chat-live-fr.html': chatLiveFr,
+  'chat-live-en.html': chatLiveEn,
   'chat-flat.html': chatFlat,
   'chat-empty.html': chatEmpty,
 };
@@ -68,6 +72,29 @@ describe('extraireChat — fil groupé EN', () => {
       citations: [{ titre: 'Handbook', url: 'https://exemple.test/handbook' }],
     });
     expect(tours[0]?.reponseHtml).toContain('<li>First item</li>');
+  });
+});
+
+describe('extraireChat — structure de classe observée en session live (FR/EN)', () => {
+  it('lit le fil français via .chat-panel-content et .chat-message-pair', () => {
+    const tours = extraireChat(charger('chat-live-fr.html'), BASE);
+
+    expect(tours).toHaveLength(1);
+    expect(tours[0]).toMatchObject({ id: 'tour-1', question: 'Quelles sont les conclusions ?' });
+    expect(tours[0]?.reponseHtml).toContain('<table>');
+    expect(tours[0]?.reponseHtml).toContain('language-ts');
+    expect(tours[0]?.reponseHtml).toContain('class="katex"');
+    expect(tours[0]?.citations).toEqual([]);
+  });
+
+  it('lit le fil anglais avec la même structure de classes', () => {
+    const tours = extraireChat(charger('chat-live-en.html'), BASE);
+
+    expect(tours).toHaveLength(1);
+    expect(tours[0]).toMatchObject({ id: 'tour-1', question: 'What changed?' });
+    expect(tours[0]?.reponseHtml).toContain('<li>First item</li>');
+    expect(tours[0]?.reponseHtml).toContain('language-py');
+    expect(tours[0]?.citations).toEqual([]);
   });
 });
 
