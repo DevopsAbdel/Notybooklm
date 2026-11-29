@@ -14,14 +14,16 @@ import { estChampTexte } from '~/lib/undo';
 import { useUndoStore } from '~/lib/undo-store';
 import { sendToBackground } from '~/types/messages';
 
+import ExportsTab from './ExportsTab';
 import GlobalSearch from './GlobalSearch';
 import NotebooksTab from './tabs/NotebooksTab';
 
-type Section = 'home' | 'notebooks' | 'podcast' | 'prompts';
+type Section = 'home' | 'notebooks' | 'exports' | 'podcast' | 'prompts';
 
 const sections: Array<{ id: Section; icon: IconName; label: string }> = [
   { id: 'home', icon: 'sparkles', label: t.dashboard.home },
   { id: 'notebooks', icon: 'library', label: t.dashboard.notebooks },
+  { id: 'exports', icon: 'download', label: t.exports.title },
   { id: 'podcast', icon: 'play', label: t.dashboard.podcast },
   { id: 'prompts', icon: 'prompts', label: t.dashboard.prompts },
 ];
@@ -77,6 +79,8 @@ export default function App() {
   let vue: ReactElement;
   if (active === 'notebooks') {
     vue = <NotebooksTab />;
+  } else if (active === 'exports') {
+    vue = <ExportsTab />;
   } else {
     vue = (
       <EmptyState
