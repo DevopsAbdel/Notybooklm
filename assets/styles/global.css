@@ -82,3 +82,19 @@ body {
   background: var(--nb-bordure);
   border-radius: 9999px;
 }
+
+/* Impression chat : n'afficher que la vue imprimable dédiée. */
+.nb-print-root { display: none; }
+@media print {
+  body.nb-print-chat > * { display: none !important; }
+  body.nb-print-chat .nb-print-root {
+    display: block !important;
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 16px;
+    background: #fff;
+    color: #0f172a;
+  }
+  body.nb-print-chat .nb-print-root .nb-chat-print { color: #0f172a; }
+}

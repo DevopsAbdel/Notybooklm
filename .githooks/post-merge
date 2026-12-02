@@ -1,0 +1,6 @@
+#!/bin/sh
+set -e
+
+echo "[githooks] post-merge: rebuilding .output after pull/merge..."
+npm run build
+echo "[githooks] post-merge: build OK"

@@ -8,6 +8,8 @@
  * script. Aucun `rpcid` non capturé n'est appelé ici.
  */
 import { COMPTE_LOCAL } from './defaults';
+import { copierSourcesCache, deplacerSourcesCache, supprimerSourcesCache } from './db';
+import { detecterDoublons, detecterSourcesObsoletes, diffSources, fusionnerSources } from './sources-tools';
 import {
   empreinteSource,
   enregistrerSources,
@@ -118,4 +120,101 @@ export async function purgerCacheDepuisBus(
   } catch (erreur) {
     return erreurBus(erreur);
   }
+}
+
+async function sourcesCompte(notebookIds: string[], accountKey: string): Promise<SourceCache[]> {
+  return (await lireSourcesCompte(accountKey)).filter((s) => notebookIds.includes(s.notebookId));
+}
+
+export async function trouverDoublonsCache(
+  notebookIds: string[],
+  accountKey: string = COMPTE_LOCAL,
+): Promise<BusResult<{ groupes: Array<{ cle: string; raison: 'url' | 'contenu'; sources: SourceCache[] }> }>> {
+  try {
+    const sources = await sourcesCompte(notebookIds, accountKey);
+    const extraits = Object.fromEntries((await lireSnippetsCompte(accountKey)).map((s) => [s.sourceId, s.text]));
+    return ok({ groupes: detecterDoublons(sources, extraits) });
+  } catch (erreur) { return erreurBus(erreur); }
+}
+
+export async function diffSourcesCache(
+  accountKey: string,
+  notebookId: string,
+  referenceId: string,
+  comparaisonId: string,
+): Promise<BusResult<{ diff: import('~/types/models').DiffResultat }>> {
+  try {
+    const sources = await lireSources(accountKey, notebookId);
+    const ref = sources.find((s) => s.sourceId === referenceId);
+    const cmp = sources.find((s) => s.sourceId === comparaisonId);
+    if (!ref || !cmp) return fail('SOURCE_NOT_FOUND', t.errors.invalidResponse);
+    const extraits = Object.fromEntries((await lireSnippetsCompte(accountKey)).filter((s) => s.notebookId === notebookId).map((s) => [s.sourceId, s.text]));
+    return ok({ diff: diffSources(ref, cmp, extraits) });
+  } catch (erreur) { return erreurBus(erreur); }
+}
+
+export async function fusionnerSourcesCache(
+  accountKey: string,
+  notebookId: string,
+  sourceIds: string[],
+): Promise<BusResult<{ source: SourceCache; mergedIds: string[]; avertissement: string | null }>> {
+  try {
+    const sources = (await lireSources(accountKey, notebookId)).filter((s) => sourceIds.includes(s.sourceId));
+    if (sources.length < 2) return fail('NOT_ENOUGH_SOURCES', t.errors.exportEmpty);
+    const extraits = Object.fromEntries((await lireSnippetsCompte(accountKey)).filter((s) => s.notebookId === notebookId).map((s) => [s.sourceId, s.text]));
+    const fusion = fusionnerSources(sources, extraits);
+    const [gardee, ...autres] = sources;
+    const sourceGardee: SourceCache = { ...fusion.source, sourceId: gardee!.sourceId };
+    await enregistrerSources(accountKey, notebookId, [sourceGardee]);
+    await supprimerSourcesCache(accountKey, notebookId, autres.map((s) => s.sourceId));
+    return ok({ source: sourceGardee, mergedIds: autres.map((s) => s.sourceId), avertissement: fusion.avertissement });
+  } catch (erreur) { return erreurBus(erreur); }
+}
+
+export async function copierSourcesBus(
+  accountKey: string,
+  fromNotebookId: string,
+  toNotebookId: string,
+  sourceIds: string[],
+): Promise<BusResult<{ copied: number }>> {
+  try { return ok({ copied: await copierSourcesCache(accountKey, fromNotebookId, toNotebookId, sourceIds) }); }
+  catch (erreur) { return erreurBus(erreur); }
+}
+
+export async function deplacerSourcesBus(
+  accountKey: string,
+  fromNotebookId: string,
+  toNotebookId: string,
+  sourceIds: string[],
+): Promise<BusResult<{ moved: number }>> {
+  try { return ok({ moved: await deplacerSourcesCache(accountKey, fromNotebookId, toNotebookId, sourceIds) }); }
+  catch (erreur) { return erreurBus(erreur); }
+}
+
+export async function listerSourcesObsoletesCache(
+  notebookIds: string[],
+  accountKey: string = COMPTE_LOCAL,
+  maxAgeDays = 30,
+): Promise<BusResult<{ sources: SourceCache[] }>> {
+  try {
+    const sources = await sourcesCompte(notebookIds, accountKey);
+    return ok({ sources: detecterSourcesObsoletes(sources, Date.now(), maxAgeDays * 24 * 60 * 60 * 1000) });
+  } catch (erreur) { return erreurBus(erreur); }
+}
+
+export async function marquerObsoletesPourResync(
+  notebookIds: string[],
+  accountKey: string = COMPTE_LOCAL,
+  maxAgeDays = 30,
+): Promise<BusResult<{ marked: number }>> {
+  try {
+    const obsoletes = detecterSourcesObsoletes(await sourcesCompte(notebookIds, accountKey), Date.now(), maxAgeDays * 24 * 60 * 60 * 1000);
+    // Marquage local: on touche updatedAt? Non - resync signifie ré-alimenter. Ici on purge leur texte local pour forcer refresh au prochain cache.
+    let marked = 0;
+    for (const source of obsoletes) {
+      await enregistrerSources(accountKey, source.notebookId, [{ url: source.url, title: source.title, kind: source.kind, sourceId: source.sourceId }]);
+      marked += 1;
+    }
+    return ok({ marked });
+  } catch (erreur) { return erreurBus(erreur); }
 }

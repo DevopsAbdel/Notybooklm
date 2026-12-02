@@ -249,6 +249,35 @@ Tranches 1, 2 et 3 (Lots A, B, C) livrées. Les deux clés historiques `notybook
 - Les Collections Google restent en attente d'une capture RPC validée ; la vue est volontairement non destructive.
 - Les 8 types Studio, la visionneuse, le Podcast Player, les exports avancés et la gestion multi-comptes complète relèvent des phases suivantes.
 
+## Phase 3 - Exports complets & Boîte à outils Sources (02/12/2026)
+
+### Livrée
+
+| Bloc | Résultat | Fichiers |
+| :--- | :--- | :--- |
+| Export chat (DOM-only) | Extraction du fil via `CONTENT_EXTRACT_CHAT` / `lib/chat-extract.ts` (aucun `hPTbtc`, aucun appel réseau). Nouveau message bus `EXTRACT_NOTEBOOK_CHAT` : le background résout l'onglet actif ou ouvre/réutilise le carnet cible, vérifie/injecte le content script, puis relaie l'extraction avec timeout. | `types/messages.ts`, `entrypoints/background.ts`, `lib/notebooks.ts`, `entrypoints/notebooklm.content/index.ts` |
+| UI export chat | Section Dashboard dans l'onglet Exports : choix carnet/onglet actif, chargement du fil, sélection des questions, export Markdown (`serialiserChatMarkdown`) et Impression/PDF locale via `ChatPrintView` + `window.print()`. Les citations sont conservées ; rendu KaTeX sûr côté vue d'impression. | `entrypoints/dashboard/ExportsTab.tsx`, `components/chat/ChatPrintView.tsx`, `lib/exports/chat-export.ts`, `lib/exports/print-pdf.ts`, `assets/styles/chat-print.css`, `assets/styles/global.css`, `lib/i18n.ts` |
+| Exports sources | ZIP Markdown et JSON consolidé déjà présents, intégrés au Dashboard (sélection carnets/sources, dossiers conservés, cache local uniquement). | `lib/exports/zip-md.ts`, `lib/exports/json-sources.ts`, `entrypoints/dashboard/ExportsTab.tsx` |
+| Boîte à outils sources | `lib/sources-tools.ts` : doublons hybrides `cleUrl()` + similarité Jaccard/shingles, diff côte à côte `diff-match-patch`, fusion avec contrôle de taille/troncature, détection des sources obsolètes. | `lib/sources-tools.ts`, `tests/sources-tools.test.ts` |
+| Actions cache local | Bus/UI pour doublons, diff, fusion, copie/déplacement inter-carnets et resync obsolète. Les opérations copie/déplacement/fusion/resync agissent sur le **cache IndexedDB local** (`notybooklm-violet-cache`), cloisonné par `accountKey` ; aucune modification distante NotebookLM n'est effectuée par ces actions. | `lib/db.ts`, `lib/source-cache.ts`, `types/messages.ts`, `entrypoints/background.ts`, `entrypoints/dashboard/ExportsTab.tsx` |
+| Hooks Git locaux | Hooks versionnés `.githooks/pre-push` et `.githooks/post-merge` exécutant `npm run build`; activation par clone via `git config core.hooksPath .githooks`. | `.githooks/pre-push`, `.githooks/post-merge` |
+
+### Validations exécutées
+
+```text
+npm test            ? 24 fichiers, 163 tests
+npm run typecheck   ? 0 erreur
+npm run lint        ? 0 erreur
+npm run build       ? WXT 0.21.5
+```
+
+### Risques résiduels (après Phase 3)
+
+- `hPTbtc` reste observé comme identifiant de conversation, **non activé** pour le contenu du chat ; l'export chat repose sur l'extraction DOM.
+- Le texte intégral des sources n'est pas activé via `VfAZjd` dans le flux produit : doublons contenu/diff/fusion utilisent métadonnées/extraits/texte déjà présent en cache.
+- Copie/déplacement inter-carnets et resync obsolète sont implémentés au niveau cache local ; ils ne déclenchent pas d'action RPC/DOM distante sur NotebookLM.
+- Collections Google, Studio avancé, visionneuse, Podcast Player, multi-comptes complet et thèmes clair/système restent hors périmètre (Phases 4-6).
+
 ### Prochaine étape
 
-Phase 3 (export du chat via `hPTbtc`, Studio) : feu vert explicite requis avant tout code.
+Phase 4 (Prompts `/`, barre d'actions rapides in-page) : feu vert explicite requis avant tout code.

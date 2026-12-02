@@ -17,6 +17,7 @@ import {
   listerCarnetsReels,
   listerSourcesCarnet,
   synchroniserCarnetsReels,
+  trouverOuOuvrirCarnet,
 } from '~/lib/notebooks';
 import { extraireLiensPage } from '~/lib/page-links';
 import { rechercherGlobalement } from '~/lib/search';
@@ -28,6 +29,8 @@ import {
 } from '~/lib/source-cache';
 import { chargerDonnees, chargerFile } from '~/lib/storage';
 import { estUrlNotebook } from '~/lib/urls';
+import { enErreurBus } from '~/lib/errors';
+import { avecTimeout, verifierScript } from '~/lib/scripts';
 import { extraireDepuisOnglet } from '~/lib/youtube';
 import {
   activerOngletDashboard,
@@ -37,7 +40,7 @@ import {
   tabVersInfo,
   trouverOngletNotebook,
 } from '~/lib/tabs';
-import { fail, isBackgroundRequest, ok } from '~/types/messages';
+import { fail, isBackgroundRequest, ok, sendToTab } from '~/types/messages';
 import type { BackgroundRequest, BusResult } from '~/types/messages';
 
 async function traiter(message: BackgroundRequest): Promise<BusResult<unknown>> {
@@ -124,6 +127,24 @@ async function traiter(message: BackgroundRequest): Promise<BusResult<unknown>> 
       const actif = await ongletActif();
       if (!actif) return fail('NO_ACTIVE_TAB', t.errors.noActiveTab);
       return extraireLiensPage(actif.tabId);
+    }
+
+    case 'EXTRACT_NOTEBOOK_CHAT': {
+      const onglet = message.notebookUrl
+        ? await trouverOuOuvrirCarnet(message.notebookUrl)
+        : await trouverOngletNotebook();
+      if (!onglet) return fail('NO_NOTEBOOK_TAB', t.errors.noNotebookTab);
+      try {
+        await verifierScript(onglet.tabId, 'notebooklm');
+        return await avecTimeout(
+          sendToTab(onglet.tabId, { type: 'CONTENT_EXTRACT_CHAT' }),
+          15_000,
+          t.errors.timeout,
+        );
+      } catch (erreur) {
+        const normalisee = enErreurBus(erreur);
+        return fail(normalisee.code, normalisee.message);
+      }
     }
 
     case 'QUEUE_PAUSE':

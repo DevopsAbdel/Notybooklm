@@ -57,6 +57,13 @@ export type BackgroundRequest =
   | { type: 'CACHE_SOURCES'; notebookUrl: string; accountKey?: string }
   | { type: 'LIST_CACHED_SOURCES'; notebookUrl: string; accountKey?: string }
   | { type: 'LIST_EXPORT_CACHE'; notebookIds: string[]; accountKey?: string }
+  | { type: 'FIND_DUPLICATE_SOURCES'; notebookIds: string[]; accountKey?: string }
+  | { type: 'DIFF_SOURCES'; notebookId: string; referenceId: string; comparaisonId: string; accountKey?: string }
+  | { type: 'MERGE_SOURCES'; notebookId: string; sourceIds: string[]; accountKey?: string }
+  | { type: 'COPY_SOURCES'; fromNotebookId: string; toNotebookId: string; sourceIds: string[]; accountKey?: string }
+  | { type: 'MOVE_SOURCES'; fromNotebookId: string; toNotebookId: string; sourceIds: string[]; accountKey?: string }
+  | { type: 'LIST_OBSOLETE_SOURCES'; notebookIds: string[]; maxAgeDays?: number; accountKey?: string }
+  | { type: 'RESYNC_OBSOLETE_SOURCES'; notebookIds: string[]; maxAgeDays?: number; accountKey?: string }
   | { type: 'PURGE_SOURCE_CACHE'; accountKey?: string }
   | { type: 'PURGE_NOTEBOOK_CACHE'; notebookId: string; accountKey?: string }
   | {
@@ -80,6 +87,7 @@ export type BackgroundRequest =
     }
   | { type: 'FETCH_LINK_FEED'; url: string }
   | { type: 'EXTRACT_PAGE_LINKS' }
+  | { type: 'EXTRACT_NOTEBOOK_CHAT'; notebookUrl?: string }
   | { type: 'QUEUE_PAUSE' }
   | { type: 'QUEUE_RESUME' }
   | { type: 'QUEUE_CANCEL_ALL' }
@@ -108,6 +116,13 @@ export interface BackgroundResponseMap {
   CACHE_SOURCES: { cached: number };
   LIST_CACHED_SOURCES: SourceCache[];
   LIST_EXPORT_CACHE: { sources: SourceCache[]; extraits: SnippetCache[] };
+  FIND_DUPLICATE_SOURCES: { groupes: Array<{ cle: string; raison: 'url' | 'contenu'; sources: SourceCache[] }> };
+  DIFF_SOURCES: { diff: import('./models').DiffResultat };
+  MERGE_SOURCES: { source: SourceCache; mergedIds: string[]; avertissement: string | null };
+  COPY_SOURCES: { copied: number };
+  MOVE_SOURCES: { moved: number };
+  LIST_OBSOLETE_SOURCES: { sources: SourceCache[] };
+  RESYNC_OBSOLETE_SOURCES: { marked: number };
   PURGE_SOURCE_CACHE: { removed: number };
   PURGE_NOTEBOOK_CACHE: { removed: number };
   MOVE_SOURCES_TO_FOLDER: { moved: number };
@@ -115,6 +130,7 @@ export interface BackgroundResponseMap {
   SEARCH_GLOBAL: ResultatRecherche[];
   FETCH_LINK_FEED: DiscoveredLink[];
   EXTRACT_PAGE_LINKS: DiscoveredLink[];
+  EXTRACT_NOTEBOOK_CHAT: ChatTour[];
   QUEUE_PAUSE: ImportQueue;
   QUEUE_RESUME: ImportQueue;
   QUEUE_CANCEL_ALL: ImportQueue;

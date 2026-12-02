@@ -250,3 +250,21 @@ export async function resoudreTabCarnet(
     return null;
   }
 }
+
+
+/** Trouve un onglet NotebookLM correspondant à l'URL, ou l'ouvre en arrière-plan. */
+export async function trouverOuOuvrirCarnet(notebookUrl: string): Promise<TabInfo | null> {
+  const propre = normaliserUrl(notebookUrl);
+  if (!propre || !estUrlNotebook(propre)) return null;
+
+  try {
+    const onglets = await listerOngletsNotebook();
+    const cle = cleUrl(propre);
+    const trouve = onglets.find((onglet) => cleUrl(onglet.url) === cle);
+    if (trouve) return trouve;
+    const tab = await ouvrirEnArrierePlan(propre);
+    return tabVersInfo(tab);
+  } catch {
+    return null;
+  }
+}

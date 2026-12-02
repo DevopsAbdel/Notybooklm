@@ -380,3 +380,106 @@ export async function compterCache(base: BaseCache = instance): Promise<{
   return { sources, snippets };
 }
 
+
+/** Supprime des sources du cache local (sans toucher NotebookLM). */
+export async function supprimerSourcesCache(
+  accountKey: string,
+  notebookId: string,
+  sourceIds: readonly string[],
+  base: BaseCache = instance,
+): Promise<number> {
+  return enFile(async () => {
+    if (!compteSchema.safeParse(accountKey).success || !identifiantSchema.safeParse(notebookId).success) {
+      throw erreurDonnees();
+    }
+    const uniques = [...new Set(sourceIds)].filter((id) => identifiantSchema.safeParse(id).success);
+    let supprimees = 0;
+    await base.transaction('rw', base.sources, base.snippets, async () => {
+      for (const sourceId of uniques) {
+        const cle: [string, string, string] = [accountKey, notebookId, sourceId];
+        supprimees += await base.sources.where('[accountKey+notebookId+sourceId]').equals(cle).delete();
+        await base.snippets.where('id').equals(`${accountKey}|${notebookId}|${sourceId}`).delete();
+      }
+    });
+    return supprimees;
+  });
+}
+
+/** Copie des sources en cache vers un autre carnet local (même compte). */
+export async function copierSourcesCache(
+  accountKey: string,
+  fromNotebookId: string,
+  toNotebookId: string,
+  sourceIds: readonly string[],
+  base: BaseCache = instance,
+): Promise<number> {
+  return enFile(async () => {
+    if (
+      !compteSchema.safeParse(accountKey).success ||
+      !identifiantSchema.safeParse(fromNotebookId).success ||
+      !identifiantSchema.safeParse(toNotebookId).success
+    ) throw erreurDonnees();
+    const uniques = [...new Set(sourceIds)].filter((id) => identifiantSchema.safeParse(id).success);
+    let copies = 0;
+    await base.transaction('rw', base.sources, base.snippets, async () => {
+      for (const sourceId of uniques) {
+        const source = await base.sources.get([accountKey, fromNotebookId, sourceId]);
+        if (!source) continue;
+        const nouvelle: SourceCache = {
+          ...source,
+          notebookId: toNotebookId,
+          folderId: null,
+          updatedAt: Date.now(),
+        };
+        await base.sources.put(nouvelle);
+        const snippet = await base.snippets.get(`${accountKey}|${fromNotebookId}|${sourceId}`);
+        if (snippet) {
+          await base.snippets.put({
+            ...snippet,
+            id: `${accountKey}|${toNotebookId}|${sourceId}`,
+            notebookId: toNotebookId,
+            createdAt: Date.now(),
+          });
+        }
+        copies += 1;
+      }
+    });
+    return copies;
+  });
+}
+
+/** Déplace des sources en cache entre carnets locaux (même compte). */
+export async function deplacerSourcesCache(
+  accountKey: string,
+  fromNotebookId: string,
+  toNotebookId: string,
+  sourceIds: readonly string[],
+  base: BaseCache = instance,
+): Promise<number> {
+  return enFile(async () => {
+    if (
+      !compteSchema.safeParse(accountKey).success ||
+      !identifiantSchema.safeParse(fromNotebookId).success ||
+      !identifiantSchema.safeParse(toNotebookId).success
+    ) throw erreurDonnees();
+    const uniques = [...new Set(sourceIds)].filter((id) => identifiantSchema.safeParse(id).success);
+    let copies = 0;
+    await base.transaction('rw', base.sources, base.snippets, async () => {
+      for (const sourceId of uniques) {
+        const source = await base.sources.get([accountKey, fromNotebookId, sourceId]);
+        if (!source) continue;
+        const nouvelle: SourceCache = { ...source, notebookId: toNotebookId, folderId: null, updatedAt: Date.now() };
+        await base.sources.put(nouvelle);
+        const snippet = await base.snippets.get(`${accountKey}|${fromNotebookId}|${sourceId}`);
+        if (snippet) {
+          await base.snippets.put({ ...snippet, id: `${accountKey}|${toNotebookId}|${sourceId}`, notebookId: toNotebookId, createdAt: Date.now() });
+        }
+        const cle: [string, string, string] = [accountKey, fromNotebookId, sourceId];
+        await base.sources.where('[accountKey+notebookId+sourceId]').equals(cle).delete();
+        await base.snippets.where('id').equals(`${accountKey}|${fromNotebookId}|${sourceId}`).delete();
+        copies += 1;
+      }
+    });
+    return copies;
+  });
+}
