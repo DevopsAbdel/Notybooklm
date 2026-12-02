@@ -6,6 +6,7 @@ import { t } from '~/lib/i18n';
 
 import type {
   AppData,
+  Prompt,
   ChatTour,
   DiscoveredLink,
   FiltresRecherche,
@@ -88,6 +89,7 @@ export type BackgroundRequest =
   | { type: 'FETCH_LINK_FEED'; url: string }
   | { type: 'EXTRACT_PAGE_LINKS' }
   | { type: 'EXTRACT_NOTEBOOK_CHAT'; notebookUrl?: string }
+  | { type: 'GET_PROMPTS_STATE' }
   | { type: 'QUEUE_PAUSE' }
   | { type: 'QUEUE_RESUME' }
   | { type: 'QUEUE_CANCEL_ALL' }
@@ -101,7 +103,7 @@ export type BackgroundRequest =
   | { type: 'LIST_NOTEBOOK_TABS' }
   | { type: 'OPEN_NOTEBOOK_TAB'; url: string }
   | { type: 'EXTRACT_PLAYLIST'; tabId: number }
-  | { type: 'INJECT_PROMPT'; tabId: number; text: string };
+  | { type: 'INJECT_PROMPT'; tabId: number; text: string; autoSend?: boolean };
 
 export interface BackgroundResponseMap {
   PING: { pong: true };
@@ -154,7 +156,7 @@ export type BackgroundResult<K extends BackgroundType> = BusResult<BackgroundRes
 export type ContentRequest =
   | { type: 'CONTENT_PING' }
   | { type: 'ADD_SOURCE'; url: string; itemId: string }
-  | { type: 'CONTENT_INJECT_PROMPT'; text: string }
+  | { type: 'CONTENT_INJECT_PROMPT'; text: string; autoSend?: boolean }
   | { type: 'CONTENT_EXTRACT_PLAYLIST' }
   | { type: 'CONTENT_LIST_NOTEBOOKS' }
   | { type: 'CONTENT_LIST_SOURCES' }

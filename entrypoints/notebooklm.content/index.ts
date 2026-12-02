@@ -132,11 +132,26 @@ async function ajouterSource(url: string): Promise<BusResult<{ url: string }>> {
   }
 }
 
-async function injecterPrompt(texte: string): Promise<BusResult<{ injected: true }>> {
+async function injecterPrompt(
+  texte: string,
+  autoSend = false,
+): Promise<BusResult<{ injected: true }>> {
   const delai = await delaiAttente();
   try {
-    const champ = await waitForElement('chatInput', delai);
+    let champ: HTMLElement;
+    try {
+      champ = (await waitForElement('studioInstructionsInput', 1500)) as HTMLElement;
+    } catch {
+      champ = (await waitForElement('chatInput', delai)) as HTMLElement;
+    }
     typeIntoField(champ, texte);
+    if (autoSend) {
+      try {
+        clickSafely(await waitForEnabledElement('chatSendButton', 2000));
+      } catch {
+        // Envoi auto optionnel : l'injection reste un succès.
+      }
+    }
     return ok({ injected: true });
   } catch (erreur) {
     const normalisee = enErreurBus(erreur);

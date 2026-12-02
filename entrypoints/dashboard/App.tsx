@@ -17,6 +17,7 @@ import { sendToBackground } from '~/types/messages';
 import ExportsTab from './ExportsTab';
 import GlobalSearch from './GlobalSearch';
 import NotebooksTab from './tabs/NotebooksTab';
+import PromptsTab from './tabs/PromptsTab';
 
 type Section = 'home' | 'notebooks' | 'exports' | 'podcast' | 'prompts';
 

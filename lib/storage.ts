@@ -228,6 +228,14 @@ function roleValide(role: string | undefined): Notebook['role'] {
   return parse.success ? parse.data : 'unknown';
 }
 
+export function normaliserShortcode(valeur: string): string {
+  const brut = valeur.trim().toLocaleLowerCase().replace(/\s+/g, '-');
+  if (!brut) return '';
+  const sansSlash = brut.startsWith('/') ? brut.slice(1) : brut;
+  const propre = sansSlash.replace(/[^a-z0-9_-]/g, '').slice(0, 32);
+  return propre ? '/' + propre : '';
+}
+
 function reglagesMiges(bruts: Record<string, unknown> | undefined): Settings {
   const partiel = reglagesSchema.partial().safeParse(bruts ?? {});
   return partiel.success ? { ...PARAMETRES_DEFAUT, ...partiel.data } : { ...PARAMETRES_DEFAUT };
@@ -281,6 +289,7 @@ export function migrerDonnees(brut: unknown): MigrationResult {
   const prompts: Prompt[] = (source.prompts ?? []).map((prompt) => ({
     id: prompt.id,
     title: prompt.title,
+    shortcode: normaliserShortcode(prompt.shortcode ?? ''),
     content: prompt.content,
     tagIds: prompt.tagIds ?? [],
     favorite: prompt.favorite ?? false,

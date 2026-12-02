@@ -65,7 +65,7 @@ describe('lib/storage — migration Zod', () => {
       folders: [{ id: 'd1', name: 'Dossier' }],
       tags: [{ id: 't1', name: 'Tag', color: 'couleur-inconnue' }],
       notebooks: [{ id: 'n1', title: 'Carnet', url: 'https://exemple.test/carnet' }],
-      prompts: [{ id: 'p1', title: 'Prompt', content: 'Résume ce document.' }],
+      prompts: [{ id: 'p1', title: 'Prompt', shortcode: '/p1', content: 'Résume ce document.' }],
       settings: { importDelayMs: 500 },
     };
 

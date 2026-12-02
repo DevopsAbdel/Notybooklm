@@ -115,8 +115,7 @@ export const SELECTEURS = {
       'text=Insert',
     ],
   },
-  /** NotebookLM — champ de saisie du chat / prompt. */
-  chatInput: {
+    chatInput: {
     page: 'notebooklm',
     role: 'Champ de saisie du chat',
     selectors: [
@@ -124,12 +123,35 @@ export const SELECTEURS = {
       'textarea[aria-label*="prompt" i]',
       'textarea[aria-label*="message" i]',
       '[data-test-id="chat-input"]',
+      'rich-textarea [contenteditable="true"]',
       'div[contenteditable="true"]',
       'textarea',
     ],
   },
-  /** NotebookLM — scripts inline portant les jetons de session Google. */
-  sessionScripts: {
+  /** NotebookLM - bouton d'envoi du chat. */
+  chatSendButton: {
+    page: 'notebooklm',
+    role: "Bouton d'envoi du chat",
+    selectors: [
+      'button[aria-label*="Envoyer" i]:not([disabled])',
+      'button[aria-label*="Send" i]:not([disabled])',
+      '[data-test-id="send-button"]',
+      'button[type="submit"]:not([disabled])',
+    ],
+  },
+  /** NotebookLM - champ d'instructions Studio (repli: chatInput). */
+  studioInstructionsInput: {
+    page: 'notebooklm',
+    role: "Champ d'instructions Studio",
+    selectors: [
+      'textarea[aria-label*="instruction" i]',
+      'textarea[aria-label*="personnaliser" i]',
+      '[data-test-id="studio-instructions"] textarea',
+      'textarea[placeholder*="instruction" i]',
+    ],
+  },
+  /** NotebookLM - scripts inline portant les jetons de session Google. */
+    sessionScripts: {
     page: 'notebooklm',
     role: 'Scripts inline contenant les jetons de session',
     selectors: ['script:not([src])', 'head script'],

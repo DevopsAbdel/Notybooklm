@@ -44,6 +44,8 @@ export interface Notebook {
 export interface Prompt {
   id: Id;
   title: string;
+  /** Raccourci tapé dans NotebookLM, ex. "/resume". */
+  shortcode: string;
   content: string;
   tagIds: Id[];
   favorite: boolean;
@@ -59,6 +61,10 @@ export interface Settings {
   scrollDelayMs: number;
   maxScrollSteps: number;
   includeAllWindows: boolean;
+  /** Envoie automatiquement le prompt après injection dans NotebookLM. */
+  promptAutoSend: boolean;
+  /** Actions rapides affichées en barre in-page sur les carnets. */
+  quickActions: string[];
 }
 
 /** Schéma complet persisté dans chrome.storage.local et exporté dans la sauvegarde JSON. */

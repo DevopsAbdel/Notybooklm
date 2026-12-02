@@ -5,7 +5,7 @@ import { t } from './i18n';
 import type { AppData, Settings } from '~/types/models';
 
 /** Version du schéma des données applicatives (bibliothèque, prompts, réglages). */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 /** La file reste en v1 : son schéma n'a pas changé et ne doit pas être réinitialisé. */
 export const QUEUE_SCHEMA_VERSION = 1;
 /** Valeur par défaut avant rattachement à un `authuser` réel. */
@@ -21,6 +21,8 @@ export const PARAMETRES_DEFAUT: Settings = {
   scrollDelayMs: 350,
   maxScrollSteps: 40,
   includeAllWindows: false,
+  promptAutoSend: false,
+  quickActions: ['/resume', '/faq', '/points'],
 };
 
 export const COULEURS_TAG = [
@@ -45,9 +47,10 @@ export function creerPromptsExemples(): AppData['prompts'] {
     [t.examplePrompts.reviewTitle, t.examplePrompts.reviewContent],
   ] as const;
 
-  return exemples.map(([title, content], index) => ({
+  return exemples.map(([title, shortcode, content], index) => ({
     id: nanoid(),
     title,
+    shortcode,
     content,
     tagIds: [],
     favorite: index === 0,

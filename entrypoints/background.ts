@@ -117,6 +117,10 @@ async function traiter(message: BackgroundRequest): Promise<BusResult<unknown>> 
         ),
       });
 
+    case 'GET_PROMPTS_STATE': {
+      const d = await chargerDonnees();
+      return ok({ prompts: d.prompts, promptAutoSend: d.settings.promptAutoSend ?? false, quickActions: d.settings.quickActions ?? [] });
+    }
     case 'SEARCH_GLOBAL':
       return rechercherGlobalement(message.requete, message.filtres, message.accountKey);
 
